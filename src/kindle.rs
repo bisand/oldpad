@@ -201,6 +201,8 @@ fn press_item(app: &App, item: &Item) -> Result<(), String> {
 
 const SCREEN_COOKIE: &str = "oldpad_kindle";
 const PAIR_COOKIE: &str = "oldpad_kindle_pair";
+/// The room last picked on the music page, which the home page's music box then follows, as on the tablet.
+const ROOM_COOKIE: &str = "oldpad_kindle_room";
 const PAGE_CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 /// Long enough to see a change, rare enough to spare a reader's battery.
 const PAGE_REFRESH: u32 = 300;
@@ -498,7 +500,7 @@ fn dashboard(app: &App, req: &Request, device: &Device, nb: bool) -> Response {
     let boxes = info_boxes(app, device, view, nb);
     let all = view_items(app, device, view);
     let clock = has_card(device, view, "card:clock");
-    let music = music_room(app, device, view);
+    let music = music_room(app, device, view, req);
     let per_page = page_size(&boxes, clock, music.is_some(), entries.len(), view, all.len());
     let (shown, page, pages, layout) = page_of(all, wanted, per_page);
     let token = form_token(device);
@@ -556,7 +558,12 @@ fn dashboard(app: &App, req: &Request, device: &Device, nb: bool) -> Response {
     let paged = if paged { " paged" } else { "" };
     let body = if entries.len() > 1 { format!("<div class=\"shell r{rows}{paged}\">{}<div class=\"main\">{body}</div></div>", menu_html(&entries, view)) } else { body };
     let body = format!("{body}<script src=\"/kindle/health.js\"></script><script src=\"/kindle/app.js\"></script>");
-    html(&device.name, PAGE_REFRESH, &escape_xml(&here), &body, true)
+    let page = html(&device.name, PAGE_REFRESH, &escape_xml(&here), &body, true);
+    let picked = req.query.get("room").filter(|r| view == "music" && speakers(app, device).iter().any(|e| &e.id == *r));
+    match picked {
+        Some(room) => page.header("Set-Cookie", &cookie(app, ROOM_COOKIE, &encode(room), 365 * 86400)),
+        None => page,
+    }
 }
 
 /// Arrows to the previous and next page, wrapping around; nothing for a single page.
@@ -721,9 +728,29 @@ fn has_card(device: &Device, view: &str, card: &str) -> bool {
     own_page(device, view).map_or(view == "home" || (view == "climate" && card == "card:climate"), |p| p.items.iter().any(|i| i == card))
 }
 
-/// The room the music box follows: the screen's music panel, or its first speaker.
-fn music_room(app: &App, device: &Device, view: &str) -> Option<Entity> {
-    if has_card(device, view, "card:music") { speakers(app, device).into_iter().next() } else { None }
+/// The room in the address, or the one picked last on the music page.
+fn chosen_room<'a>(all: &'a [Entity], req: &Request) -> Option<&'a Entity> {
+    let remembered = req.cookie(ROOM_COOKIE);
+    all.iter().find(|e| Some(&e.id) == req.query.get("room")).or_else(|| all.iter().find(|e| remembered.as_deref() == Some(encode(&e.id).as_str())))
+}
+
+/// The room the music box follows: the one picked on the music page, or the screen's music panel.
+fn music_room(app: &App, device: &Device, view: &str, req: &Request) -> Option<Entity> {
+    if !has_card(device, view, "card:music") {
+        return None;
+    }
+    let all = speakers(app, device);
+    chosen_room(&all, req).or(all.first()).cloned()
+}
+
+fn group_name(device: &Device, all: &[Entity], room: &Entity) -> String {
+    let name = |e: &Entity| device.names.get(&e.id).unwrap_or(&e.name).clone();
+    let group: Vec<&Entity> = all.iter().filter(|e| lead_id(e) == lead_id(room)).collect();
+    match &group[..] {
+        [a, b] => format!("{} + {}", name(a), name(b)),
+        [a, _, ..] => format!("{} + {}", name(a), group.len() - 1),
+        _ => name(room),
+    }
 }
 
 /// What plays, with play or pause; the rest opens the music page.
@@ -736,7 +763,7 @@ fn music_box(app: &App, device: &Device, room: &Entity, token: &str, view: &str,
         "<div class=\"box mu\"><form method=\"post\" action=\"/kindle/speaker\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{id}\"><input type=\"hidden\" name=\"room\" value=\"{id}\"><input type=\"hidden\" name=\"back\" value=\"{view}\"><input type=\"hidden\" name=\"page\" value=\"{page}\"><input type=\"hidden\" name=\"action\" value=\"{action}\"><button type=\"submit\" aria-label=\"{label}\">{}</button></form><a href=\"{}\"><small>{}</small><b>{}</b><span>{}</span></a></div>",
         icon(action),
         escape_xml(&music_url(&room.id, "", 0)),
-        escape_xml(device.names.get(&room.id).unwrap_or(&room.name)),
+        escape_xml(&group_name(device, &speakers(app, device), room)),
         if track.is_empty() { (if nb { "Ingenting spilles" } else { "Nothing playing" }).to_string() } else { escape_xml(track) },
         escape_xml(text_of(&lead, "speaker_artist")),
         id = escape_xml(&room.id),
@@ -828,7 +855,7 @@ fn music_page(app: &App, device: &Device, req: &Request, token: &str, nb: bool) 
     // Three rows fit above the arrows and the menu on a Paperwhite in portrait.
     const FAVOURITES_PER_PAGE: usize = 9;
     let all = speakers(app, device);
-    let Some(room) = all.iter().find(|e| Some(&e.id) == req.query.get("room")).or(all.first()) else { return (String::new(), link("music", 0), String::new()) };
+    let Some(room) = chosen_room(&all, req).or(all.first()) else { return (String::new(), link("music", 0), String::new()) };
     let query = req.query.get("q").map_or("", |q| q.trim());
     let query = if query.chars().count() <= 100 { query } else { "" };
     let lead = speaker_lead(app, room);
@@ -853,11 +880,7 @@ fn music_page(app: &App, device: &Device, req: &Request, token: &str, nb: bool) 
 
     let playing = lead.capabilities.get("speaker_playing").is_some_and(|c| c.value == json!(true));
     let track = text_of(&lead, "speaker_track");
-    let group_name = match &group[..] {
-        [a, b] => format!("{} + {}", name(a), name(b)),
-        [a, _, ..] => format!("{} + {}", name(a), group.len() - 1),
-        _ => name(room),
-    };
+    let group_name = group_name(device, &all, room);
     let art = match text_of(&lead, "speaker_art") { "" => icon("radio"), key => picture(key) };
     let toggle = if playing { button(&room.id, "pause", ("cap", ""), "Pause", "", &icon("pause")) } else { button(&room.id, "play", ("cap", ""), if nb { "Spill" } else { "Play" }, "", &icon("play")) };
     let group_volume = number(&lead, "group_volume").filter(|_| group.len() > 1).map_or(String::new(), |v| format!("<td class=\"nv\">{}</td>", volume(room, "group_volume", v)));
@@ -991,7 +1014,7 @@ fn press(app: &App, req: &Request) -> Response {
     let entries = menu(app, &device, false);
     let view = entries.iter().find(|(id, ..)| id == field("view")).map_or("home", |(id, ..)| id.as_str());
     let all = view_items(app, &device, view);
-    let per_page = page_size(&info_boxes(app, &device, view, false), has_card(&device, view, "card:clock"), music_room(app, &device, view).is_some(), entries.len(), view, all.len());
+    let per_page = page_size(&info_boxes(app, &device, view, false), has_card(&device, view, "card:clock"), music_room(app, &device, view, req).is_some(), entries.len(), view, all.len());
     let (shown, page, _, layout) = page_of(all, field("page").parse().unwrap_or(0), per_page);
     let item = field("item").parse::<usize>().ok().and_then(|i| shown.get(i));
     let Some(item) = item.filter(|_| field("layout") == layout) else {
