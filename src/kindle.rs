@@ -229,7 +229,7 @@ table{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed}
 .box{height:88px;padding:8px 10px;border:1px solid #000;-webkit-border-radius:10px;border-radius:10px;overflow:hidden;word-wrap:break-word}.box .ic{float:right}\
 .box small{display:block;font-size:15px;line-height:18px;white-space:nowrap;overflow:hidden}.box b{display:block;font-size:30px;line-height:36px;white-space:nowrap;overflow:hidden}\
 .box b.words{font-size:17px;line-height:19px;height:38px;white-space:normal}.box span{display:block;font-size:14px;line-height:17px}\
-.hero .box{height:116px;border-width:2px}.hero .clock{text-align:center}\
+.hero .box{height:116px;border-width:2px}.hero .box{position:relative;text-align:center}.hero .box .ic{position:absolute;top:8px;right:10px}\
 .mu form{float:right;width:84px;margin-left:8px}.mu button{height:86px;padding:0;text-align:center}.mu button .ic{float:none;display:block;margin:0 auto}.mu a{display:block;color:#000;text-decoration:none}.mu b{font-size:24px}\
 .hero .box small{font-size:18px;line-height:22px}.hero .box b{font-size:60px;line-height:70px}.hero .box span{font-size:17px;line-height:20px}\
 button{display:block;width:100%;height:104px;padding:6px 10px;border:2px solid #000;-webkit-border-radius:10px;border-radius:10px;-webkit-appearance:none;background:#fff;color:#000;font-family:sans-serif;text-align:left;overflow:hidden}\

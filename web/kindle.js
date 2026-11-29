@@ -32,12 +32,27 @@
   var DAYS = { nb: ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
   var MONTHS = { nb: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 
+  // Summer time in Europe starts and ends at 01:00 UTC on the last Sunday of March and October.
+  function lastSunday(year, month) {
+    var d = new Date(Date.UTC(year, month + 1, 0, 1));
+    return d.getTime() - d.getUTCDay() * 86400000;
+  }
+
+  // Local time read through the UTC getters. A Kindle's browser says it is in UTC whatever the
+  // reader shows, so then Central European time is assumed, as the calendar does.
+  // shortcut: wrong for a reader outside that zone that also reports UTC; add a zone setting if one turns up.
+  function local() {
+    var now = new Date(), t = now.getTime(), y = now.getUTCFullYear();
+    if (now.getTimezoneOffset() !== 0) { return new Date(t - now.getTimezoneOffset() * 60000); }
+    return new Date(t + (t >= lastSunday(y, 2) && t < lastSunday(y, 9) ? 2 : 1) * 3600000);
+  }
+
   // Only text that changed is written, so the panel redraws the clock once a minute.
   function tick() {
-    var box = document.querySelector('[data-clock]'), d = new Date(), lang, parts, i;
+    var box = document.querySelector('[data-clock]'), d = local(), lang, parts, i;
     if (!box) { return; }
     lang = box.getAttribute('data-clock') === 'nb' ? 'nb' : 'en';
-    parts = [DAYS[lang][d.getDay()], (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(), d.getDate() + (lang === 'nb' ? '. ' : ' ') + MONTHS[lang][d.getMonth()]];
+    parts = [DAYS[lang][d.getUTCDay()], (d.getUTCHours() < 10 ? '0' : '') + d.getUTCHours() + ':' + (d.getUTCMinutes() < 10 ? '0' : '') + d.getUTCMinutes(), d.getUTCDate() + (lang === 'nb' ? '. ' : ' ') + MONTHS[lang][d.getUTCMonth()]];
     for (i = 0; i < 3; i++) {
       if (box.children[i].textContent !== parts[i]) { box.children[i].textContent = parts[i]; }
     }
