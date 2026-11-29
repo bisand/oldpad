@@ -227,7 +227,9 @@ table{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed}
 .box{height:88px;padding:8px 10px;border:1px solid #000;-webkit-border-radius:10px;border-radius:10px;overflow:hidden;word-wrap:break-word}.box .ic{float:right}\
 .box small{display:block;font-size:15px;line-height:18px;white-space:nowrap;overflow:hidden}.box b{display:block;font-size:30px;line-height:36px;white-space:nowrap;overflow:hidden}\
 .box b.words{font-size:17px;line-height:19px;height:38px;white-space:normal}.box span{display:block;font-size:14px;line-height:17px}\
-.hero .box{height:116px;border-width:2px}.hero .box small{font-size:18px;line-height:22px}.hero .box b{font-size:60px;line-height:70px}.hero .box span{font-size:17px;line-height:20px}\
+.hero .box{height:116px;border-width:2px}.hero .clock{text-align:center}\
+.mu form{float:right;width:84px;margin-left:8px}.mu button{height:86px;padding:0;text-align:center}.mu button .ic{float:none;display:block;margin:0 auto}.mu a{display:block;color:#000;text-decoration:none}.mu b{font-size:24px}\
+.hero .box small{font-size:18px;line-height:22px}.hero .box b{font-size:60px;line-height:70px}.hero .box span{font-size:17px;line-height:20px}\
 button{display:block;width:100%;height:104px;padding:6px 10px;border:2px solid #000;-webkit-border-radius:10px;border-radius:10px;-webkit-appearance:none;background:#fff;color:#000;font-family:sans-serif;text-align:left;overflow:hidden}\
 button.on{background:#000;color:#fff}button .ic{float:left}button span{float:right;font-size:15px;line-height:36px;white-space:nowrap}\
 button b{display:block;clear:both;max-height:44px;overflow:hidden;font-size:18px;line-height:22px;word-wrap:break-word}\
@@ -457,7 +459,7 @@ fn menu_rows(entries: usize) -> usize {
 
 /// As many buttons as fit a Paperwhite in portrait below what else the page shows.
 /// shortcut: heights are measured for that one screen, make them per-device if another reader is used.
-fn page_size(boxes: &[Info], menu_entries: usize, view: &str, total: usize) -> usize {
+fn page_size(boxes: &[Info], clock: bool, music: bool, menu_entries: usize, view: &str, total: usize) -> usize {
     const ROOM: usize = 828;
     const PAGER_ROW: usize = 58;
     const HOME_MOST: usize = 16;
@@ -466,8 +468,9 @@ fn page_size(boxes: &[Info], menu_entries: usize, view: &str, total: usize) -> u
     const MENU_ROW: usize = 74;
     let button_row = if view == "home" { 126 } else { 110 };
     let heroes = boxes.iter().filter(|b| b.hero).count();
-    let used = usize::from(heroes > 0) * HERO_ROW
-        + (boxes.len() - heroes).div_ceil(COLUMNS) * TILE_ROW
+    let small = boxes.len() - heroes;
+    let used = usize::from(heroes > 0 || clock) * HERO_ROW
+        + (small + if music { wide_cells(small) } else { 0 }).div_ceil(COLUMNS) * TILE_ROW
         + menu_rows(menu_entries).saturating_sub(1) * MENU_ROW;
     let most = if view == "home" { HOME_MOST } else { usize::MAX };
     let fit = |room: usize| ((room.saturating_sub(used) / button_row).max(1) * COLUMNS).min(most);
@@ -494,7 +497,9 @@ fn dashboard(app: &App, req: &Request, device: &Device, nb: bool) -> Response {
     let view = entries.iter().find(|(id, ..)| Some(id) == req.query.get("view")).map_or("home", |(id, ..)| id.as_str());
     let boxes = info_boxes(app, device, view, nb);
     let all = view_items(app, device, view);
-    let per_page = page_size(&boxes, entries.len(), view, all.len());
+    let clock = has_card(device, view, "card:clock");
+    let music = music_room(app, device, view);
+    let per_page = page_size(&boxes, clock, music.is_some(), entries.len(), view, all.len());
     let (shown, page, pages, layout) = page_of(all, wanted, per_page);
     let token = form_token(device);
     let title = entries.iter().find(|(id, ..)| id == view && view != "home").map_or(device.name.as_str(), |(_, label, _)| label.as_str());
@@ -502,8 +507,15 @@ fn dashboard(app: &App, req: &Request, device: &Device, nb: bool) -> Response {
     let mut paged = pages > 1;
     let mut body = format!("<table class=\"head\"><tr><td><h1>{}</h1></td></tr></table>", escape_xml(title));
     let (heroes, tiles): (Vec<Info>, Vec<Info>) = boxes.into_iter().partition(|b| b.hero);
-    body += &grid(heroes.iter().map(Info::html).collect(), heroes.len(), "hero");
-    body += &grid(tiles.iter().map(Info::html).collect(), COLUMNS, "tiles");
+    let mut top: Vec<String> = heroes.iter().map(Info::html).collect();
+    if clock {
+        // Between the two temperatures, as on the tablet. The script keeps it, as the server may be in another zone.
+        top.insert(top.len().min(1), format!("<div class=\"box clock\" data-clock=\"{}\"><small></small><b>--:--</b><span></span></div>", if nb { "nb" } else { "en" }));
+    }
+    let columns = top.len();
+    body += &grid(top, columns, "hero");
+    let wide = music.map(|room| music_box(app, device, &room, &token, view, page, nb));
+    body += &tiles_html(tiles.iter().map(Info::html).collect(), wide);
     let notice = match req.query.get("notice").map(String::as_str) {
         Some("stale") => Some(if nb { "Siden var utdatert. Trykk på nytt." } else { "The page was out of date. Tap again." }),
         Some("failed") => Some(if nb { "Det virket ikke." } else { "That did not work." }),
@@ -553,6 +565,28 @@ fn pager_html(page: usize, pages: usize, url: impl Fn(usize) -> String, nb: bool
         return String::new();
     }
     format!("<div class=\"pager\"><a href=\"{}\" aria-label=\"{}\">&lsaquo;</a> {} / {pages} <a href=\"{}\" aria-label=\"{}\">&rsaquo;</a></div>", escape_xml(&url((page + pages - 1) % pages)), if nb { "Forrige side" } else { "Previous page" }, page + 1, escape_xml(&url((page + 1) % pages)), if nb { "Neste side" } else { "Next page" })
+}
+
+/// Cells a wide box takes after `small` boxes: the free ones of the last row, or a row of its own when fewer than two are free.
+fn wide_cells(small: usize) -> usize {
+    let free = (COLUMNS - small % COLUMNS) % COLUMNS;
+    if free >= 2 { free } else { free + COLUMNS }
+}
+
+fn tiles_html(cells: Vec<String>, wide: Option<String>) -> String {
+    let Some(wide) = wide else { return grid(cells, COLUMNS, "tiles") };
+    let free = (COLUMNS - cells.len() % COLUMNS) % COLUMNS;
+    let mut rows: Vec<String> = cells.chunks(COLUMNS).map(|row| row.iter().map(|c| format!("<td>{c}</td>")).collect()).collect();
+    match rows.last_mut() {
+        Some(last) if free >= 2 => *last += &format!("<td colspan=\"{free}\">{wide}</td>"),
+        last => {
+            if let Some(last) = last {
+                *last += &"<td></td>".repeat(free);
+            }
+            rows.push(format!("<td colspan=\"{COLUMNS}\">{wide}</td>"));
+        }
+    }
+    format!("<table class=\"tiles\">{}</table>", rows.iter().map(|r| format!("<tr>{r}</tr>")).collect::<String>())
 }
 
 /// Rows of equal columns; a short last row keeps its cells the same width.
@@ -682,13 +716,40 @@ fn forecast_boxes(e: &Entity, nb: bool) -> Vec<Info> {
     }).collect()
 }
 
+/// Home shows every card; the climate view its own; a page of the admin's the ones it holds.
+fn has_card(device: &Device, view: &str, card: &str) -> bool {
+    own_page(device, view).map_or(view == "home" || (view == "climate" && card == "card:climate"), |p| p.items.iter().any(|i| i == card))
+}
+
+/// The room the music box follows: the screen's music panel, or its first speaker.
+fn music_room(app: &App, device: &Device, view: &str) -> Option<Entity> {
+    if has_card(device, view, "card:music") { speakers(app, device).into_iter().next() } else { None }
+}
+
+/// What plays, with play or pause; the rest opens the music page.
+fn music_box(app: &App, device: &Device, room: &Entity, token: &str, view: &str, page: usize, nb: bool) -> String {
+    let lead = speaker_lead(app, room);
+    let playing = lead.capabilities.get("speaker_playing").is_some_and(|c| c.value == json!(true));
+    let track = text_of(&lead, "speaker_track");
+    let (action, label) = if playing { ("pause", "Pause") } else { ("play", if nb { "Spill" } else { "Play" }) };
+    format!(
+        "<div class=\"box mu\"><form method=\"post\" action=\"/kindle/speaker\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><input type=\"hidden\" name=\"id\" value=\"{id}\"><input type=\"hidden\" name=\"room\" value=\"{id}\"><input type=\"hidden\" name=\"back\" value=\"{view}\"><input type=\"hidden\" name=\"page\" value=\"{page}\"><input type=\"hidden\" name=\"action\" value=\"{action}\"><button type=\"submit\" aria-label=\"{label}\">{}</button></form><a href=\"{}\"><small>{}</small><b>{}</b><span>{}</span></a></div>",
+        icon(action),
+        escape_xml(&music_url(&room.id, "", 0)),
+        escape_xml(device.names.get(&room.id).unwrap_or(&room.name)),
+        if track.is_empty() { (if nb { "Ingenting spilles" } else { "Nothing playing" }).to_string() } else { escape_xml(track) },
+        escape_xml(text_of(&lead, "speaker_artist")),
+        id = escape_xml(&room.id),
+    )
+}
+
 fn info_boxes(app: &App, device: &Device, view: &str, nb: bool) -> Vec<Info> {
     let entity = |id: &Option<String>| id.as_ref().and_then(|i| app.registry.entity(i));
     if view == "weather" {
         return entity(&device.panels.weather).map_or(Vec::new(), |e| forecast_boxes(&e, nb));
     }
     let own = own_page(device, view);
-    let card = |c: &str| own.map_or(view == "home" || (view == "climate" && c == "card:climate"), |p| p.items.iter().any(|i| i == c));
+    let card = |c: &str| has_card(device, view, c);
     let mut boxes = Vec::new();
     if card("card:climate") {
         let (indoor, outdoor) = (entity(&device.panels.indoor), entity(&device.panels.outdoor));
@@ -872,9 +933,11 @@ fn speaker_action(app: &App, req: &Request) -> Response {
     let query = field("q").trim();
     let query = if query.chars().count() <= 100 { query } else { "" };
     let mut back_room = field("room").to_string();
+    // The music box on another page goes back there, to a view the menu holds.
+    let origin = menu(app, &device, false).into_iter().find(|(id, ..)| id == field("back")).map(|(id, ..)| link(&id, field("page").parse().unwrap_or(0)));
     let all = speakers(app, &device);
     let Some(e) = all.iter().find(|e| e.id == field("id")) else {
-        return redirect(&format!("{}&notice=stale", music_url(&back_room, query, 0)));
+        return redirect(&format!("{}&notice=stale", origin.unwrap_or_else(|| music_url(&back_room, query, 0))));
     };
     let bare = |x: &Entity| x.id.split_once(':').map_or(String::new(), |(_, id)| id.to_string());
     // Rooms only group with rooms of the same integration on this screen.
@@ -914,7 +977,7 @@ fn speaker_action(app: &App, req: &Request) -> Response {
         }),
         _ => return Response::error(400, "Unknown action"),
     };
-    let back = music_url(&back_room, query, field("page").parse().unwrap_or(0));
+    let back = origin.unwrap_or_else(|| music_url(&back_room, query, field("page").parse().unwrap_or(0)));
     redirect(&if done.is_ok() { back } else { format!("{back}&notice=failed") })
 }
 
@@ -928,7 +991,7 @@ fn press(app: &App, req: &Request) -> Response {
     let entries = menu(app, &device, false);
     let view = entries.iter().find(|(id, ..)| id == field("view")).map_or("home", |(id, ..)| id.as_str());
     let all = view_items(app, &device, view);
-    let per_page = page_size(&info_boxes(app, &device, view, false), entries.len(), view, all.len());
+    let per_page = page_size(&info_boxes(app, &device, view, false), has_card(&device, view, "card:clock"), music_room(app, &device, view).is_some(), entries.len(), view, all.len());
     let (shown, page, _, layout) = page_of(all, field("page").parse().unwrap_or(0), per_page);
     let item = field("item").parse::<usize>().ok().and_then(|i| shown.get(i));
     let Some(item) = item.filter(|_| field("layout") == layout) else {
@@ -1253,13 +1316,25 @@ mod tests {
     fn pages_hold_what_fits() {
         let info = |hero| Info { hero, icon: "cloud", label: String::new(), value: String::new(), words: false, lines: Vec::new() };
         let home = |tiles: usize| [true, true].into_iter().chain((0..tiles).map(|_| false)).map(info).collect::<Vec<_>>();
-        assert_eq!(page_size(&home(2), 6, "home", 19), 16, "the Kitchen screen stops at 16");
-        assert_eq!(page_size(&home(6), 6, "home", 19), 12, "two rows of tiles and the arrows");
-        assert_eq!(page_size(&[], 6, "lights", 28), 28, "all fit, so no arrows take room");
-        assert_eq!(page_size(&[], 6, "lights", 29), 28, "the arrows still leave seven rows");
-        assert_eq!(page_size(&home(2), 7, "lights", 16), 16, "a second menu row");
-        assert_eq!(page_size(&home(2), 7, "lights", 17), 12, "the arrows cost a row");
-        assert_eq!(page_size(&(0..40).map(|_| info(false)).collect::<Vec<_>>(), 18, "home", 9), COLUMNS, "never none");
+        assert_eq!(page_size(&home(2), false, false, 6, "home", 19), 16, "the Kitchen screen stops at 16");
+        assert_eq!(page_size(&home(2), true, true, 6, "home", 19), 16, "the clock and music fit the free cells");
+        assert_eq!(page_size(&home(3), false, true, 6, "home", 19), 12, "one free cell is too narrow, so music takes a row");
+        assert_eq!(page_size(&home(6), false, false, 6, "home", 19), 12, "two rows of tiles and the arrows");
+        assert_eq!(page_size(&[], true, false, 6, "lights", 28), 20, "a clock alone takes the hero row");
+        assert_eq!(page_size(&[], false, false, 6, "lights", 28), 28, "all fit, so no arrows take room");
+        assert_eq!(page_size(&[], false, false, 6, "lights", 29), 28, "the arrows still leave seven rows");
+        assert_eq!(page_size(&home(2), false, false, 7, "lights", 16), 16, "a second menu row");
+        assert_eq!(page_size(&home(2), false, false, 7, "lights", 17), 12, "the arrows cost a row");
+        assert_eq!(page_size(&(0..40).map(|_| info(false)).collect::<Vec<_>>(), false, false, 18, "home", 9), COLUMNS, "never none");
+    }
+
+    #[test]
+    fn music_fills_the_last_row() {
+        let cells = |n: usize| vec!["t".to_string(); n];
+        assert!(tiles_html(cells(2), Some("m".into())).ends_with("<td>t</td><td colspan=\"2\">m</td></tr></table>"));
+        assert!(tiles_html(cells(3), Some("m".into())).ends_with("<td></td></tr><tr><td colspan=\"4\">m</td></tr></table>"));
+        assert_eq!(tiles_html(cells(0), Some("m".into())), "<table class=\"tiles\"><tr><td colspan=\"4\">m</td></tr></table>");
+        assert_eq!((wide_cells(2), wide_cells(3), wide_cells(4)), (2, 5, 4));
     }
 
     #[test]

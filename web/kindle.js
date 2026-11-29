@@ -10,6 +10,9 @@
       now.parentNode.replaceChild(document.importNode(next, true), now);
     } else if (now.nodeType === 3) {
       if (now.nodeValue !== next.nodeValue) { now.nodeValue = next.nodeValue; }
+    } else if (now.nodeType === 1 && now.hasAttribute('data-clock')) {
+      // The clock is the reader's own; the server would set it back to dashes.
+      return;
     } else if (now.nodeType === 1) {
       for (i = now.attributes.length - 1; i >= 0; i--) {
         if (!next.hasAttribute(now.attributes[i].name)) { now.removeAttribute(now.attributes[i].name); }
@@ -23,6 +26,20 @@
       } else {
         for (i = 0; i < now.childNodes.length; i++) { sync(now.childNodes[i], next.childNodes[i]); }
       }
+    }
+  }
+
+  var DAYS = { nb: ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+  var MONTHS = { nb: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+
+  // Only text that changed is written, so the panel redraws the clock once a minute.
+  function tick() {
+    var box = document.querySelector('[data-clock]'), d = new Date(), lang, parts, i;
+    if (!box) { return; }
+    lang = box.getAttribute('data-clock') === 'nb' ? 'nb' : 'en';
+    parts = [DAYS[lang][d.getDay()], (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(), d.getDate() + (lang === 'nb' ? '. ' : ' ') + MONTHS[lang][d.getMonth()]];
+    for (i = 0; i < 3; i++) {
+      if (box.children[i].textContent !== parts[i]) { box.children[i].textContent = parts[i]; }
     }
   }
 
@@ -112,6 +129,8 @@
     events.addEventListener('revoked', function () { window.location.reload(); }, false);
   }
   setInterval(function () { later(0); }, window.EventSource ? 60000 : 15000);
+  tick();
+  setInterval(tick, 5000);
   if (window.oldpadHealth) {
     window.oldpadHealth.start(function (body, done) {
       var xhr = new XMLHttpRequest();
