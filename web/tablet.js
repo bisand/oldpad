@@ -1343,15 +1343,39 @@
     }
     c = merc(home[0], home[1], z);
     html += '<span class="home" data-l="' + Math.round(c.x - left) + 'px" data-t="' + Math.round(c.y - top) + 'px"></span>';
+    // Labels never overlap each other or a boat: nearest first, beside, above or below; else none.
+    var pts = [], taken = [], lab = [], k, txt, wd, at, spots;
+    for (i = 0; i < list.length; i++) {
+      if (typeof list[i].lat !== 'number') { continue; }
+      p = merc(list[i].lat, list[i].lon, z);
+      pts[i] = { x: p.x - left, y: p.y - top };
+      taken.push({ l: pts[i].x - 8, t: pts[i].y - 9, r: pts[i].x + 8, b: pts[i].y + 9 });
+    }
+    function free(a) {
+      if (a.l < 0 || a.t < 0 || a.r > w || a.b > h) { return false; }
+      for (var j = 0; j < taken.length; j++) { if (a.l < taken[j].r && a.r > taken[j].l && a.t < taken[j].b && a.b > taken[j].t) { return false; } }
+      return true;
+    }
+    for (i = 0; i < list.length; i++) {
+      if (!pts[i]) { continue; }
+      s = list[i];
+      dir = typeof s.cog === 'number' ? s.cog : s.hdg;
+      txt = shipName(s) + (s.kn >= 0.5 && typeof dir === 'number' ? ' · ' + num(s.kn, 0) + ' ' + T.kn : '');
+      wd = txt.length * 7 + 4; // shortcut: guessed width of 12px text, measure it if labels still clash
+      spots = [[10, -8], [-10 - wd, -8], [-wd / 2, -28], [-wd / 2, 11]];
+      for (k = 0; k < spots.length; k++) {
+        at = { l: pts[i].x + spots[k][0], t: pts[i].y + spots[k][1], r: pts[i].x + spots[k][0] + wd, b: pts[i].y + spots[k][1] + 16 };
+        if (free(at)) { taken.push(at); lab[i] = '<b data-l="' + Math.round(spots[k][0]) + 'px" data-t="' + spots[k][1] + 'px">' + esc(txt) + '</b>'; break; }
+      }
+    }
     for (i = list.length - 1; i >= 0; i--) {
       s = list[i];
-      if (typeof s.lat !== 'number') { continue; }
-      p = merc(s.lat, s.lon, z);
+      if (!pts[i]) { continue; }
       dir = typeof s.cog === 'number' ? s.cog : s.hdg;
       moving = s.kn >= 0.5 && typeof dir === 'number';
       kind = shipKind(s.type);
-      html += '<span class="ship k-' + kind + (moving ? '' : ' still') + (s.age >= 300 ? ' old' : '') + '" data-l="' + Math.round(p.x - left) + 'px" data-t="' + Math.round(p.y - top) + 'px"><i' + (moving ? rot(dir) : '') + '></i>' +
-        '<b>' + esc(shipName(s)) + (moving ? ' · ' + num(s.kn, 0) + ' ' + T.kn : '') + '</b></span>';
+      html += '<span class="ship k-' + kind + (moving ? '' : ' still') + (s.age >= 300 ? ' old' : '') + '" data-l="' + Math.round(pts[i].x) + 'px" data-t="' + Math.round(pts[i].y) + 'px"><i' + (moving ? rot(dir) : '') + '></i>' +
+        (lab[i] || '') + '</span>';
     }
     return '<div class="map ' + layer + '" data-w="' + h + 'px">' + html +
       '<span class="zoom"><span class="step" data-act="zoom" data-step="1">+</span><span class="step" data-act="zoom" data-step="-1">−</span></span>' +
