@@ -356,6 +356,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px;
 .ship.still i { left: -5px; top: -5px; width: 10px; height: 10px; border: 0; border-radius: 5px; background: currentColor; }
 .ship b { position: absolute; left: 10px; top: -8px; font-size: 12px; font-weight: 500; white-space: nowrap; color: #c9ccd3; }
 .day .ship b { color: #3a3d45; }
+.ship .leader { position: absolute; left: 0; top: 0; height: 1px; background: currentColor; opacity: 0.7; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
 .k-passenger { color: #5b9bff; } .k-cargo { color: #4cc38a; } .k-tanker { color: #ff6b6b; } .k-fishing { color: #ffa94d; }
 .k-sailing, .k-pleasure { color: #c084fc; } .k-fast { color: #22d3ee; } .k-tug, .k-pilot, .k-sar { color: #facc15; } .k-other { color: #9ca3af; }
 .ship-list { overflow: hidden; }
@@ -379,7 +380,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px;
 .map .tile-img { position: absolute; width: 256px; height: 256px; }
 .map .home { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 7px; background: #e11d48; border: 2px solid #fff; }
 .map .ship i { border-bottom-color: currentColor; }
-.map .ship b { color: #111; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.map .ship b { color: #111; padding: 0 3px; line-height: 16px; background: rgba(255, 255, 255, 0.75); border-radius: 3px; } /* readable over the map's own place names */
 .map .k-other { color: #4b5563; }
 .map .zoom { position: absolute; right: 10px; top: 10px; width: 46px; }
 .map .zoom .step { display: block; margin: 0 0 8px; background: #fff; color: #111; border-color: #ccc; }

@@ -1283,19 +1283,85 @@
     }
   }
 
-  // A radar with home in the middle and north up, and the nearest ships listed beside it.
-  function shipsCard(e) {
-    var list = val(e, 'ships') || [], r = val(e, 'radius') || 20, dots = '', rows = '', i, s, x, y, dir, moving, kind;
-    for (i = list.length - 1; i >= 0; i--) { // nearest drawn last, on top
+  // Ship markers at pts[i] (pixels in a w × h box; pos() writes the position), nearest drawn on top.
+  // Labels never cover each other or a boat: nearest first, beside, above or below the boat, and when
+  // crowded further out with a line back to it; with no room left the boat goes without.
+  function shipMarks(list, pts, w, h, pos) {
+    var taken = [], lines = [], nb, lab = [], html = '', i, k, f, len, s, txt, wd, at, ln, spots, dir, moving;
+    for (i = 0; i < list.length; i++) { if (pts[i]) { taken.push({ l: pts[i].x - 8, t: pts[i].y - 9, r: pts[i].x + 8, b: pts[i].y + 9 }); } }
+    function hits(a, from) { // from: skip the boats at the start of taken
+      for (var j = from || 0; j < taken.length; j++) { if (a.l < taken[j].r && a.r > taken[j].l && a.t < taken[j].b && a.b > taken[j].t) { return true; } }
+      return false;
+    }
+    nb = taken.length;
+    function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+    function crosses(a, b) {
+      for (var j = 0; j < lines.length; j++) {
+        var c = lines[j][0], d = lines[j][1];
+        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) { return true; }
+      }
+      return false;
+    }
+    // Is the box free, and its line (a to b, if any) clear of other lines and labels? In a tight cluster it may cross boats.
+    function free(box, a, b) {
+      if (box.l < 0 || box.t < 0 || box.r > w || box.b > h || hits(box)) { return false; }
+      if (!b) { return true; }
+      if (crosses(a, b)) { return false; }
+      for (var d = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), f = 10; f < d - 2; f += 4) {
+        var px = a.x + (b.x - a.x) * f / d, py = a.y + (b.y - a.y) * f / d;
+        if (hits({ l: px - 1, t: py - 1, r: px + 1, b: py + 1 }, nb)) { return false; }
+      }
+      return true;
+    }
+    for (i = 0; i < list.length; i++) {
+      if (!pts[i]) { continue; }
       s = list[i];
-      x = 50 + 50 * Math.sin(s.brg * Math.PI / 180) * s.km / r;
-      y = 50 - 50 * Math.cos(s.brg * Math.PI / 180) * s.km / r;
+      dir = typeof s.cog === 'number' ? s.cog : s.hdg;
+      txt = shipName(s) + (s.kn >= 0.5 && typeof dir === 'number' ? ' · ' + num(s.kn, 0) + ' ' + T.kn : '');
+      wd = txt.length * 7 + 10; // shortcut: guessed width of 12px text, measure it if labels still clash
+      spots = [[10, -8], [-10 - wd, -8], [-wd / 2, -28], [-wd / 2, 11]];
+      for (k = 40; k <= 160; k += 30) {
+        spots.push([k, -8], [-k - wd, -8], [-wd / 2, -k - 8], [-wd / 2, k - 8], [k * 0.7, -k * 0.7 - 8], [-k * 0.7 - wd, -k * 0.7 - 8], [k * 0.7, k * 0.7 - 8], [-k * 0.7 - wd, k * 0.7 - 8]);
+      }
+      for (k = 0; k < spots.length; k++) {
+        at = { l: pts[i].x + spots[k][0], t: pts[i].y + spots[k][1], r: pts[i].x + spots[k][0] + wd, b: pts[i].y + spots[k][1] + 16 };
+        // The line runs from the boat to the nearest point of the label.
+        ln = k >= 4 ? { x: pts[i].x + Math.max(spots[k][0], Math.min(0, spots[k][0] + wd)), y: pts[i].y + Math.max(spots[k][1], Math.min(0, spots[k][1] + 16)) } : null;
+        if (free(at, pts[i], ln)) {
+          taken.push(at);
+          if (ln) {
+            lines.push([pts[i], ln]);
+            len = Math.sqrt((ln.x - pts[i].x) * (ln.x - pts[i].x) + (ln.y - pts[i].y) * (ln.y - pts[i].y));
+            for (f = 10; f < len; f += 4) { // later labels keep off this line
+              taken.push({ l: pts[i].x + (ln.x - pts[i].x) * f / len - 2, t: pts[i].y + (ln.y - pts[i].y) * f / len - 2, r: pts[i].x + (ln.x - pts[i].x) * f / len + 2, b: pts[i].y + (ln.y - pts[i].y) * f / len + 2 });
+            }
+          }
+          lab[i] = (ln ? '<em class="leader" data-width="' + Math.round(len) + 'px"' + rot(Math.atan2(ln.y - pts[i].y, ln.x - pts[i].x) * 180 / Math.PI) + '></em>' : '') +
+            '<b data-l="' + Math.round(spots[k][0]) + 'px" data-t="' + Math.round(spots[k][1]) + 'px">' + esc(txt) + '</b>';
+          break;
+        }
+      }
+    }
+    for (i = list.length - 1; i >= 0; i--) {
+      if (!pts[i]) { continue; }
+      s = list[i];
       dir = typeof s.cog === 'number' ? s.cog : s.hdg;
       moving = s.kn >= 0.5 && typeof dir === 'number';
-      kind = shipKind(s.type);
-      dots += '<span class="ship k-' + kind + (moving ? '' : ' still') + (s.age >= 300 ? ' old' : '') + '" data-l="' + x.toFixed(1) + '%" data-t="' + y.toFixed(1) + '%">' +
-        '<i' + (moving ? rot(dir) : '') + '></i>' + (i < 4 ? '<b>' + esc(shipName(s)) + '</b>' : '') + '</span>';
+      html += '<span class="ship k-' + shipKind(s.type) + (moving ? '' : ' still') + (s.age >= 300 ? ' old' : '') + '"' + pos(pts[i]) + '><i' + (moving ? rot(dir) : '') + '></i>' + (lab[i] || '') + '</span>';
     }
+    return html;
+  }
+
+  // A radar with home in the middle and north up, and the nearest ships listed beside it.
+  function shipsCard(e) {
+    var list = val(e, 'ships') || [], r = val(e, 'radius') || 20, dots = '', rows = '', i, s, moving, kind;
+    // The radar is a square of 46% of the card (80% on narrow screens); labels need its size in pixels.
+    var size = Math.max(200, ($('page').clientWidth - 36) * (window.innerWidth <= 900 ? 0.8 : 0.46)), pts = [];
+    for (i = 0; i < list.length; i++) {
+      s = list[i];
+      pts[i] = { x: (0.5 + 0.5 * Math.sin(s.brg * Math.PI / 180) * s.km / r) * size, y: (0.5 - 0.5 * Math.cos(s.brg * Math.PI / 180) * s.km / r) * size };
+    }
+    dots = shipMarks(list, pts, size, size, function (q) { return ' data-l="' + (q.x / size * 100).toFixed(1) + '%" data-t="' + (q.y / size * 100).toFixed(1) + '%"'; });
     for (i = 0; i < list.length && i < 12; i++) {
       s = list[i];
       kind = shipKind(s.type);
@@ -1335,7 +1401,7 @@
     fit = b.r - b.l > 0 || b.b - b.t > 0 ? Math.floor(Math.log(Math.min((w - 120) / Math.max(b.r - b.l, 1e-9), (h - 80) / Math.max(b.b - b.t, 1e-9))) / Math.LN2) : 13;
     var z = Math.max(7, Math.min(15, Math.min(fit, 14) + mapZoom)), scale = Math.pow(2, z);
     var left = (b.l + b.r) / 2 * scale - w / 2, top = (b.t + b.b) / 2 * scale - h / 2;
-    var iid = e.id.slice(0, e.id.indexOf(':')), html = '', tx, ty, s, p, dir, moving, kind, c;
+    var iid = e.id.slice(0, e.id.indexOf(':')), html = '', tx, ty, p, c, pts = [];
     for (ty = Math.floor(top / 256); ty <= Math.floor((top + h) / 256); ty++) {
       for (tx = Math.floor(left / 256); tx <= Math.floor((left + w) / 256); tx++) {
         html += '<img class="tile-img" alt="" src="/api/image/' + esc(iid) + '/' + layer + '-' + z + '-' + ty + '-' + tx + imgAuth() + '" data-l="' + Math.round(tx * 256 - left) + 'px" data-t="' + Math.round(ty * 256 - top) + 'px">';
@@ -1343,40 +1409,10 @@
     }
     c = merc(home[0], home[1], z);
     html += '<span class="home" data-l="' + Math.round(c.x - left) + 'px" data-t="' + Math.round(c.y - top) + 'px"></span>';
-    // Labels never overlap each other or a boat: nearest first, beside, above or below; else none.
-    var pts = [], taken = [], lab = [], k, txt, wd, at, spots;
     for (i = 0; i < list.length; i++) {
-      if (typeof list[i].lat !== 'number') { continue; }
-      p = merc(list[i].lat, list[i].lon, z);
-      pts[i] = { x: p.x - left, y: p.y - top };
-      taken.push({ l: pts[i].x - 8, t: pts[i].y - 9, r: pts[i].x + 8, b: pts[i].y + 9 });
+      if (typeof list[i].lat === 'number') { p = merc(list[i].lat, list[i].lon, z); pts[i] = { x: p.x - left, y: p.y - top }; }
     }
-    function free(a) {
-      if (a.l < 0 || a.t < 0 || a.r > w || a.b > h) { return false; }
-      for (var j = 0; j < taken.length; j++) { if (a.l < taken[j].r && a.r > taken[j].l && a.t < taken[j].b && a.b > taken[j].t) { return false; } }
-      return true;
-    }
-    for (i = 0; i < list.length; i++) {
-      if (!pts[i]) { continue; }
-      s = list[i];
-      dir = typeof s.cog === 'number' ? s.cog : s.hdg;
-      txt = shipName(s) + (s.kn >= 0.5 && typeof dir === 'number' ? ' · ' + num(s.kn, 0) + ' ' + T.kn : '');
-      wd = txt.length * 7 + 4; // shortcut: guessed width of 12px text, measure it if labels still clash
-      spots = [[10, -8], [-10 - wd, -8], [-wd / 2, -28], [-wd / 2, 11]];
-      for (k = 0; k < spots.length; k++) {
-        at = { l: pts[i].x + spots[k][0], t: pts[i].y + spots[k][1], r: pts[i].x + spots[k][0] + wd, b: pts[i].y + spots[k][1] + 16 };
-        if (free(at)) { taken.push(at); lab[i] = '<b data-l="' + Math.round(spots[k][0]) + 'px" data-t="' + spots[k][1] + 'px">' + esc(txt) + '</b>'; break; }
-      }
-    }
-    for (i = list.length - 1; i >= 0; i--) {
-      s = list[i];
-      if (!pts[i]) { continue; }
-      dir = typeof s.cog === 'number' ? s.cog : s.hdg;
-      moving = s.kn >= 0.5 && typeof dir === 'number';
-      kind = shipKind(s.type);
-      html += '<span class="ship k-' + kind + (moving ? '' : ' still') + (s.age >= 300 ? ' old' : '') + '" data-l="' + Math.round(pts[i].x) + 'px" data-t="' + Math.round(pts[i].y) + 'px"><i' + (moving ? rot(dir) : '') + '></i>' +
-        (lab[i] || '') + '</span>';
-    }
+    html += shipMarks(list, pts, w, h, function (q) { return ' data-l="' + Math.round(q.x) + 'px" data-t="' + Math.round(q.y) + 'px"'; });
     return '<div class="map ' + layer + '" data-w="' + h + 'px">' + html +
       '<span class="zoom"><span class="step" data-act="zoom" data-step="1">+</span><span class="step" data-act="zoom" data-step="-1">−</span></span>' +
       '<span class="credit">© Kartverket</span></div>';
