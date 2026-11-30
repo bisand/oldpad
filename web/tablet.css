@@ -399,7 +399,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px;
 .log-sort .choices .fav { width: 23.5%; padding: 10px 4px; font-size: 15px; }
 .ship-log .sh .sn { right: 104px; }
 .ship-log .sh .sd { width: 100px; }
-.sheet .links { margin-top: 14px; font-size: 0; }
+.sheet .links { margin-top: 6px; font-size: 0; }
+.sheet .sub.web { margin-top: 16px; }
+.ship-photo { display: block; width: 100%; margin-top: 12px; border-radius: 10px; }
+.sheet .credit { margin-top: 4px; font-size: 12px; opacity: 0.6; }
 .sheet .links .fav { width: 48%; margin-right: 4%; padding: 12px 4px; font-size: 16px; }
 .sheet .links .fav:last-child { margin-right: 0; }
 @media (max-width: 900px) {
