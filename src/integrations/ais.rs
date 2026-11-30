@@ -1,10 +1,13 @@
 //! Ships nearby, from an AIS receiver's NMEA stream (`!AIVDM` lines over TCP,
 //! e.g. socat in front of rtl_ais, or AIS-catcher). One entity, `ships`: the
-//! nearest ships within a radius of home, for the tablet's radar card.
+//! nearest ships within a radius of home, for the tablet's radar card, and a log of
+//! every ship that came within it (its `history`), for the ship log.
 
 use super::{Capability, Entity, Event, Field, FieldKind, Instance, Kind, Sink};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
 use std::io::{BufRead, BufReader};
 use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -142,6 +145,13 @@ fn text(b: &[u8], start: usize, len: usize) -> Option<String> {
 enum Msg {
     Position { mmsi: u32, lat: f64, lon: f64, sog: Option<f64>, cog: Option<f64>, heading: Option<f64> },
     Static { mmsi: u32, name: Option<String>, kind: Option<u8>, destination: Option<String> },
+    Details { mmsi: u32, imo: Option<u32>, call: Option<String>, len: Option<u16>, beam: Option<u16> },
+}
+
+/// IMO number, call sign, and length and beam from the distances to the antenna (0: unknown).
+fn details(b: &[u8], mmsi: u32, imo: Option<u32>, call: usize, dim: usize) -> Msg {
+    let sum = |at: usize, len: usize| Some(uint(b, at, len)? + uint(b, at + len, len)?).filter(|v| *v > 0).map(|v| v as u16);
+    Msg::Details { mmsi, imo, call: text(b, call, 42), len: sum(dim, 9), beam: sum(dim + 18, 6) }
 }
 
 fn position(b: &[u8], mmsi: u32, sog: usize, lon: usize, lat: usize, cog: usize, hdg: usize) -> Option<Msg> {
@@ -171,10 +181,13 @@ fn decode(payload: &str) -> Vec<Msg> {
             out.push(Msg::Static { mmsi, name: text(&b, 143, 120), kind: uint(&b, 263, 8).map(|v| v as u8), destination: None });
             out
         }
-        5 => vec![Msg::Static { mmsi, name: text(&b, 112, 120), kind: uint(&b, 232, 8).map(|v| v as u8), destination: text(&b, 302, 120) }],
+        5 => vec![
+            Msg::Static { mmsi, name: text(&b, 112, 120), kind: uint(&b, 232, 8).map(|v| v as u8), destination: text(&b, 302, 120) },
+            details(&b, mmsi, uint(&b, 40, 30).filter(|v| (1_000_000..10_000_000).contains(v)).map(|v| v as u32), 70, 240),
+        ],
         24 => match uint(&b, 38, 2) {
             Some(0) => vec![Msg::Static { mmsi, name: text(&b, 40, 120), kind: None, destination: None }],
-            Some(1) => vec![Msg::Static { mmsi, name: None, kind: uint(&b, 40, 8).map(|v| v as u8), destination: None }],
+            Some(1) => vec![Msg::Static { mmsi, name: None, kind: uint(&b, 40, 8).map(|v| v as u8), destination: None }, details(&b, mmsi, None, 90, 132)],
             _ => vec![],
         },
         _ => vec![],
@@ -229,6 +242,10 @@ struct Ship {
     name: Option<String>,
     kind: Option<u8>,
     destination: Option<String>,
+    imo: Option<u32>,
+    call: Option<String>,
+    len: Option<u16>,
+    beam: Option<u16>,
     at: Option<(f64, f64, Option<f64>, Option<f64>, Option<f64>)>, // lat, lon, sog, cog, heading
     seen: Option<Instant>,
 }
@@ -263,6 +280,111 @@ fn apply(ships: &mut HashMap<u32, Ship>, msg: Msg, now: Instant) -> bool {
             s.destination = destination.or(s.destination.take());
             news
         }
+        Msg::Details { mmsi, imo, call, len, beam } => {
+            if ships.len() > 2000 && !ships.contains_key(&mmsi) {
+                return false;
+            }
+            let s = ships.entry(mmsi).or_default();
+            s.imo = imo.or(s.imo);
+            s.call = call.or(s.call.take());
+            s.len = len.or(s.len);
+            s.beam = beam.or(s.beam);
+            false
+        }
+    }
+}
+
+fn mmsi_of(msg: &Msg) -> u32 {
+    match msg {
+        Msg::Position { mmsi, .. } | Msg::Static { mmsi, .. } | Msg::Details { mmsi, .. } => *mmsi,
+    }
+}
+
+// ------------------------------------------------------------------ the log
+
+/// A ship that came within the radius, kept for good in `ships.json` beside the store.
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
+struct Logged {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    kind: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    imo: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    call: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    len: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    beam: Option<u16>,
+    first: u64, // epoch seconds
+    last: u64,
+    passes: u32,
+    near: f64, // km from home
+    far: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fast: Option<f64>, // knots, top speed seen
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slow: Option<f64>, // knots, slowest seen while under way
+}
+
+type Log = HashMap<u32, Logged>;
+
+const NEW_PASS: u64 = 3600; // unheard this long, then back: another pass
+
+/// Notes what we now know of `mmsi` at `now`: everything if it is within the radius,
+/// else only who it is, if it was ever logged.
+fn log(log: &mut Log, ships: &HashMap<u32, Ship>, mmsi: u32, cfg: &Config, now: u64) {
+    let Some(s) = ships.get(&mmsi) else { return };
+    let inside = s.at.map(|(lat, lon, sog, ..)| (distance(cfg.home, (lat, lon)).0, sog)).filter(|(d, _)| *d <= cfg.radius);
+    let l = match (inside, log.get_mut(&mmsi)) {
+        (None, None) => return,
+        (None, Some(l)) => l,
+        (Some((d, sog)), _) => {
+            let l = log.entry(mmsi).or_insert_with(|| Logged { first: now, last: now, passes: 1, near: d, far: d, ..Default::default() });
+            if now.saturating_sub(l.last) > NEW_PASS {
+                l.passes += 1;
+            }
+            l.last = now;
+            l.near = l.near.min(d);
+            l.far = l.far.max(d);
+            // 0.5: not drifting at anchor; over 60: a bad reading.
+            if let Some(v) = sog.filter(|v| (0.5..=60.0).contains(v)) {
+                l.fast = Some(l.fast.map_or(v, |f| f.max(v)));
+                l.slow = Some(l.slow.map_or(v, |f| f.min(v)));
+            }
+            l
+        }
+    };
+    l.name = s.name.clone().or(l.name.take());
+    l.kind = s.kind.or(l.kind);
+    l.dest = s.destination.clone().or(l.dest.take());
+    l.imo = s.imo.or(l.imo);
+    l.call = s.call.clone().or(l.call.take());
+    l.len = s.len.or(l.len);
+    l.beam = s.beam.or(l.beam);
+}
+
+// shortcut: one file for every AIS integration, so two receivers would share a log; key it by integration if anyone runs two.
+fn log_file() -> PathBuf {
+    PathBuf::from(std::env::var("OLDPAD_DATA_DIR").unwrap_or_else(|_| "data".into())).join("ships.json")
+}
+
+/// A damaged file is put aside, not overwritten: it holds every ship ever seen.
+fn open_log(file: &std::path::Path) -> Log {
+    let Ok(bytes) = std::fs::read(file) else { return Log::new() };
+    serde_json::from_slice(&bytes).unwrap_or_else(|e| {
+        eprintln!("ais: could not read {}, keeping it as .bad and starting a new log: {e}", file.display());
+        let _ = std::fs::rename(file, file.with_extension("json.bad"));
+        Log::new()
+    })
+}
+
+fn save_log(file: &std::path::Path, log: &Log) {
+    if let Err(e) = serde_json::to_vec(log).map_err(std::io::Error::other).and_then(|b| crate::util::write_private(file, &b)) {
+        eprintln!("ais: could not save {}: {e}", file.display());
     }
 }
 
@@ -314,12 +436,15 @@ fn entity(list: &[Value], cfg: &Config) -> Entity {
             ("ships".to_string(), Capability::new(json!(list), false)),
             ("radius".to_string(), Capability { units: Some("km".into()), ..Capability::new(json!(cfg.radius), false) }),
             ("home".to_string(), Capability::new(json!([cfg.home.0, cfg.home.1]), false)),
+            ("history".to_string(), Capability::new(Value::Null, false)), // the log
+
         ]),
     }
 }
 
 struct Ais {
     entity: Arc<Mutex<Entity>>,
+    log: Arc<Mutex<Log>>,
     stopped: Arc<AtomicBool>,
     home: (f64, f64),
     radius: f64,
@@ -367,14 +492,17 @@ fn start(c: &Map<String, Value>, sink: Sink) -> Result<Box<dyn Instance>, String
     let (cfg_home, cfg_radius) = (cfg.home, cfg.radius);
     let entity = Arc::new(Mutex::new(entity(&[], &cfg)));
     let stopped = Arc::new(AtomicBool::new(false));
-    let (ent, stop, known) = (entity.clone(), stopped.clone(), remembered(c));
-    std::thread::spawn(move || run(&cfg, known, &ent, &sink, &stop));
-    Ok(Box::new(Ais { entity, stopped, home: cfg_home, radius: cfg_radius }))
+    let file = log_file();
+    let log = Arc::new(Mutex::new(open_log(&file)));
+    let (ent, stop, known, lg) = (entity.clone(), stopped.clone(), remembered(c), log.clone());
+    std::thread::spawn(move || run(&cfg, known, &ent, &lg, &file, &sink, &stop));
+    Ok(Box::new(Ais { entity, log, stopped, home: cfg_home, radius: cfg_radius }))
 }
 
 /// Reads the stream for as long as it lasts, then reconnects; publishes every 10 s.
-fn run(cfg: &Config, mut ships: HashMap<u32, Ship>, entity: &Mutex<Entity>, sink: &Sink, stopped: &AtomicBool) {
+fn run(cfg: &Config, mut ships: HashMap<u32, Ship>, entity: &Mutex<Entity>, logged: &Mutex<Log>, file: &std::path::Path, sink: &Sink, stopped: &AtomicBool) {
     let (mut learned, mut saved) = (false, Instant::now());
+    let (mut log_dirty, mut log_saved) = (false, Instant::now());
     let mut asm = Assembler::default();
     let mut backoff = Duration::from_secs(2);
     let mut published = Instant::now();
@@ -397,8 +525,12 @@ fn run(cfg: &Config, mut ships: HashMap<u32, Ship>, entity: &Mutex<Entity>, sink
                     heard = Instant::now();
                     backoff = Duration::from_secs(2);
                     sink(Event::Healthy(true));
+                    let now = crate::util::now();
                     for msg in lines.iter().filter_map(|l| asm.line(l)).flat_map(|p| decode(&p)) {
+                        let mmsi = mmsi_of(&msg);
                         learned |= apply(&mut ships, msg, heard);
+                        log(&mut logged.lock().unwrap(), &ships, mmsi, cfg, now);
+                        log_dirty = true;
                     }
                 }
                 Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
@@ -420,6 +552,10 @@ fn run(cfg: &Config, mut ships: HashMap<u32, Ship>, entity: &Mutex<Entity>, sink
                 (learned, saved) = (false, Instant::now());
                 sink(Event::Remember { key: "_names".into(), value: names(&ships) });
             }
+            if log_dirty && log_saved.elapsed() >= Duration::from_secs(120) {
+                (log_dirty, log_saved) = (false, Instant::now());
+                save_log(file, &logged.lock().unwrap());
+            }
             if published.elapsed() >= Duration::from_secs(10) {
                 published = Instant::now();
                 let list = json!(nearby(&mut ships, cfg, published));
@@ -439,6 +575,9 @@ fn run(cfg: &Config, mut ships: HashMap<u32, Ship>, entity: &Mutex<Entity>, sink
     if learned {
         sink(Event::Remember { key: "_names".into(), value: names(&ships) }); // stopped or restarted from the admin
     }
+    if log_dirty {
+        save_log(file, &logged.lock().unwrap());
+    }
 }
 
 impl Instance for Ais {
@@ -448,6 +587,11 @@ impl Instance for Ais {
 
     fn set(&self, _: &str, _: &str, _: &Value) -> Result<(), String> {
         Err("ships can only be watched".into())
+    }
+
+    /// The log: `{mmsi: {name, type, first, last, passes, near, far, fast, …}}`.
+    fn history(&self, _: &str) -> Result<Value, String> {
+        Ok(json!(*self.log.lock().unwrap()))
     }
 
     fn image(&self, key: &str) -> Result<(String, Vec<u8>), String> {
@@ -486,7 +630,10 @@ mod tests {
         // Type 5 in two parts: name, type and destination.
         assert!(asm.line("!AIVDM,2,1,1,A,55?MbV02;H;s<HtKR20EHE:0@T4@Dn2222222216L961O5Gf0NSQEp6ClRp8,0*1C").is_none());
         let p = asm.line("!AIVDM,2,2,1,A,88888888880,2*25").unwrap();
-        assert_eq!(decode(&p), vec![Msg::Static { mmsi: 351759000, name: Some("EVER DIADEM".into()), kind: Some(70), destination: Some("NEW YORK".into()) }]);
+        assert_eq!(decode(&p), vec![
+            Msg::Static { mmsi: 351759000, name: Some("EVER DIADEM".into()), kind: Some(70), destination: Some("NEW YORK".into()) },
+            Msg::Details { mmsi: 351759000, imo: Some(9134270), call: Some("3FOF8".into()), len: Some(295), beam: Some(32) },
+        ]);
 
         // Class B position.
         let p = asm.line("!AIVDM,1,1,,A,B52K>;h00Fc>jpUlNV@ikwpUoP06,0*4C").unwrap();
@@ -536,5 +683,28 @@ mod tests {
         assert_eq!((list[1]["name"].as_str(), list[1]["km"].as_f64(), list[1]["brg"].as_f64()), (Some("COLOR FANTASY"), Some(11.1), Some(0.0)));
         let later = now + cfg.forget;
         assert!(nearby(&mut ships, &cfg, later).is_empty(), "forgotten when silent");
+    }
+
+    #[test]
+    fn logs_every_pass_within_the_radius() {
+        let cfg = Config { address: String::new(), home: (59.0, 10.0), radius: 20.0, forget: Duration::from_secs(20 * 60) };
+        let (mut ships, mut l, now) = (HashMap::new(), Log::new(), Instant::now());
+        let hear = |ships: &mut HashMap<u32, Ship>, l: &mut Log, msg: Msg, t: u64| {
+            let m = mmsi_of(&msg);
+            apply(ships, msg, now);
+            log(l, ships, m, &cfg, t);
+        };
+        hear(&mut ships, &mut l, Msg::Static { mmsi: 1, name: Some("COLOR FANTASY".into()), kind: Some(60), destination: None }, 0);
+        assert!(l.is_empty(), "a name alone, from afar, is not a pass");
+        hear(&mut ships, &mut l, Msg::Position { mmsi: 1, lat: 59.1, lon: 10.0, sog: Some(12.0), cog: None, heading: None }, 100);
+        hear(&mut ships, &mut l, Msg::Position { mmsi: 1, lat: 59.05, lon: 10.0, sog: Some(102.2), cog: None, heading: None }, 200);
+        hear(&mut ships, &mut l, Msg::Position { mmsi: 1, lat: 59.1, lon: 10.0, sog: Some(3.0), cog: None, heading: None }, 200 + NEW_PASS + 1);
+        hear(&mut ships, &mut l, Msg::Position { mmsi: 2, lat: 60.0, lon: 10.0, sog: Some(5.0), cog: None, heading: None }, 300); // 111 km off
+        let s = &l[&1];
+        assert_eq!((s.name.as_deref(), s.kind, s.first, s.passes, s.fast, s.slow), (Some("COLOR FANTASY"), Some(60), 100, 2, Some(12.0), Some(3.0)));
+        assert_eq!(((s.near * 10.0).round(), (s.far * 10.0).round()), (56.0, 111.0));
+        assert!(!l.contains_key(&2), "outside the radius");
+        let back: Log = serde_json::from_value(json!(l)).unwrap();
+        assert_eq!(back, l, "survives a restart");
     }
 }

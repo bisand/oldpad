@@ -16,6 +16,18 @@ pub const VERSION: &str = match option_env!("OLDPAD_VERSION") {
 /// Built by the release pipeline, as opposed to from `main` or locally.
 pub const IS_RELEASE: bool = matches!(option_env!("OLDPAD_VERSION"), Some(v) if !v.is_empty());
 
+/// Writes `bytes` to `file` readable by its owner only, through a temporary file so a
+/// crash never leaves half a file.
+pub fn write_private(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = file.with_extension("json.tmp");
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    std::io::Write::write_all(&mut opts.open(&tmp)?, bytes)?;
+    std::fs::rename(&tmp, file)
+}
+
 pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }

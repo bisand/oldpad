@@ -56,19 +56,9 @@ impl Recorder {
             data.retain(|_, caps| !caps.is_empty());
             serde_json::to_vec(&*data)
         };
-        if let Err(e) = bytes.map_err(std::io::Error::other).and_then(|b| self.save(&b)) {
+        if let Err(e) = bytes.map_err(std::io::Error::other).and_then(|b| crate::util::write_private(&self.file, &b)) {
             eprintln!("history: could not save {}: {e}", self.file.display());
         }
-    }
-
-    fn save(&self, bytes: &[u8]) -> std::io::Result<()> {
-        let tmp = self.file.with_extension("json.tmp");
-        let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
-        std::io::Write::write_all(&mut opts.open(&tmp)?, bytes)?;
-        std::fs::rename(&tmp, &self.file)
     }
 
     /// `{capability: [[epoch, value], …]}`, or None with nothing recorded yet.
