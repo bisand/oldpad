@@ -9,6 +9,7 @@ mod recorder;
 mod store;
 mod update;
 mod util;
+mod vessel;
 mod webauthn;
 #[cfg(test)]
 mod e2e;

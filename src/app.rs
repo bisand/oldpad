@@ -146,6 +146,8 @@ pub struct App {
     pub invites: Mutex<Vec<(String, u64)>>,
     /// A day of readings for sensors whose system keeps none.
     pub recorder: Recorder,
+    /// Ship details from Wikidata, for the ship log.
+    pub vessels: crate::vessel::Vessels,
     pub updates: crate::update::Updates,
 }
 
@@ -154,6 +156,7 @@ impl App {
         let setup_code = store.data.admins.is_empty().then(|| random_code(8));
         let recorder = Recorder::open(&cfg.data_dir);
         Arc::new(App {
+            vessels: crate::vessel::Vessels::open(&cfg.data_dir),
             recorder,
             updates: Default::default(),
             cfg,
