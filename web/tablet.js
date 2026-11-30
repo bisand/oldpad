@@ -1487,12 +1487,12 @@
     var w = vessel.data, wiki = '';
     if (!w) {
       wiki = '<p class="muted">' + T.log.loading + '</p>';
-    } else if (w.q) {
+    } else if (w.q || w.photo) {
       wiki = (w.photo ? '<img class="ship-photo" src="data:' + w.photo.type + ';base64,' + w.photo.data + '" alt="">' +
           (w.credit ? '<div class="credit">' + T.log.photo + ': ' + esc(w.credit) + '</div>' : '') : '') +
         row(T.log.built, esc(w.built)) + row(T.log.builder, esc(w.builder)) + row(T.log.operator, esc(w.operator)) + row(T.log.owner, esc(w.owner)) +
         row(T.log.flag, esc(w.flag)) + row(T.log.port, esc(w.port)) + row(T.log.gt, w.gt) + row(T.log.pax, w.pax) +
-        '<div class="credit">' + T.log.source + '</div>';
+        (w.q ? '<div class="credit">' + T.log.source + '</div>' : '');
     }
     return '<div class="sheet-bg" data-act="shipclose"><div class="sheet" data-act="none"><span class="x" data-act="shipclose">✕</span>' +
       '<div class="sheet-h">' + esc(shipName(s)) + '</div><div class="sub">' + T.shipKinds[shipKind(s.type)] + (w && w.desc ? ' · ' + esc(w.desc) : '') + '</div>' + wiki +

@@ -186,7 +186,7 @@ fn tablet(app: &Arc<App>, req: &Request, m: &str, s: &[&str]) -> Result<Response
                     let mmsi: u32 = req.query.get("mmsi").and_then(|m| m.parse().ok()).ok_or_else(|| Response::error(400, "Bad MMSI"))?;
                     let log = app.registry.history(id).map_err(|e| Response::error(502, &e))?;
                     let ship = log.get(mmsi.to_string()).ok_or_else(|| Response::error(404, "Not in the ship log"))?;
-                    app.vessels.get(mmsi, ship["imo"].as_u64()).map(Response::ok).map_err(|e| Response::error(502, &e))
+                    app.vessels.get(mmsi, ship["imo"].as_u64(), ship["name"].as_str().unwrap_or("")).map(Response::ok).map_err(|e| Response::error(502, &e))
                 }
                 ("GET", ["tablet", "kindle.png"]) => Ok(crate::kindle::screen(app, &device, req)),
                 ("POST", ["tablet", "kindle", "tap"]) => crate::kindle::tap(app, &device, &req.json()?),

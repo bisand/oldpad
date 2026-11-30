@@ -1,6 +1,8 @@
 //! What Wikidata knows about a ship, with a small photo from Wikimedia Commons, so a
 //! screen can show it without opening MarineTraffic's pages, which old browsers cannot.
 //! Looked up when a ship is first opened, then kept on disk: a ship's facts rarely change.
+//! Commons files far more ship photos by IMO number than Wikidata links, so a ship
+//! without a Wikidata photo is looked for there too.
 
 use crate::client;
 use crate::util::{b64_encode, now, percent_decode, percent_encode, unescape_xml, write_private};
@@ -14,7 +16,10 @@ const KEEP_FOUND: u64 = 90 * 86_400;
 const KEEP_MISSING: u64 = 7 * 86_400;
 const MAX_PHOTO: usize = 2 * 1024 * 1024;
 
-/// By MMSI: `{"at": epoch, "info": {...} | null}`.
+/// Answers kept before this version are asked again (older ones never looked on Commons).
+const VERSION: u64 = 2;
+
+/// By MMSI: `{"at": epoch, "v": VERSION, "info": {...} | null}`.
 type Cache = HashMap<String, Value>;
 
 pub struct Vessels {
@@ -29,21 +34,21 @@ impl Vessels {
         Vessels { dir: dir.to_path_buf(), cache: Mutex::new(cache) }
     }
 
-    /// The ship's facts, `{}` when Wikidata has none. A photo comes inline as base64:
+    /// The ship's facts, `{}` when nothing is known. A photo comes inline as base64:
     /// the page may load images only from oldpad.
-    pub fn get(&self, mmsi: u32, imo: Option<u64>) -> Result<Value, String> {
+    pub fn get(&self, mmsi: u32, imo: Option<u64>, name: &str) -> Result<Value, String> {
         let key = mmsi.to_string();
         let cached = self.cache.lock().unwrap().get(&key).cloned();
         let fresh = cached.as_ref().is_some_and(|c| {
             let keep = if c["info"].is_null() { KEEP_MISSING } else { KEEP_FOUND };
-            now().saturating_sub(c["at"].as_u64().unwrap_or(0)) < keep
+            c["v"].as_u64() == Some(VERSION) && now().saturating_sub(c["at"].as_u64().unwrap_or(0)) < keep
         });
         let info = match cached {
             Some(c) if fresh => c["info"].clone(),
             _ => {
-                let info = self.lookup(mmsi, imo)?;
+                let info = self.lookup(mmsi, imo, name)?;
                 let mut cache = self.cache.lock().unwrap();
-                cache.insert(key, json!({ "at": now(), "info": info }));
+                cache.insert(key, json!({ "at": now(), "v": VERSION, "info": info }));
                 let bytes = serde_json::to_vec(&*cache).map_err(|e| e.to_string())?;
                 drop(cache);
                 if let Err(e) = write_private(&self.dir.join("vessels.json"), &bytes) {
@@ -66,7 +71,7 @@ impl Vessels {
         self.dir.join("vessels").join(format!("{q}.jpg"))
     }
 
-    fn lookup(&self, mmsi: u32, imo: Option<u64>) -> Result<Value, String> {
+    fn lookup(&self, mmsi: u32, imo: Option<u64>, name: &str) -> Result<Value, String> {
         let by_imo = imo.map(|i| format!("{{ ?s wdt:P458 \"{i}\" . BIND(0 AS ?o) }} UNION ")).unwrap_or_default();
         let query = format!(
             "SELECT ?s ?sLabel ?sDescription ?img ?built ?gt ?pax ?flagLabel ?portLabel ?operatorLabel ?ownerLabel ?builderLabel WHERE {{ \
@@ -80,17 +85,48 @@ impl Vessels {
         if r.status != 200 {
             return Err(format!("Wikidata answered {}", r.status));
         }
-        let Some((mut info, image)) = parse(&r.json()?) else { return Ok(Value::Null) };
-        if let Some(file) = image {
+        let (mut info, image) = parse(&r.json()?).unwrap_or((json!({}), None));
+        // Named after the Wikidata item, or else the IMO number: either way only letters and digits.
+        let (file, id) = match (image, imo) {
+            (Some(f), _) => (Some(f), info["q"].as_str().unwrap_or_default().to_string()),
+            (None, Some(i)) => (self.commons_file(i, name)?, format!("imo{i}")),
+            (None, None) => (None, String::new()),
+        };
+        if let Some(file) = file {
             // Without its photo the answer is not kept, so the photo is tried again next time.
             let (bytes, credit) = self.photo(&file)?;
-            let q = info["q"].as_str().unwrap_or_default().to_string();
             std::fs::create_dir_all(self.dir.join("vessels")).map_err(|e| e.to_string())?;
-            write_private(&self.photo_file(&q), &bytes).map_err(|e| e.to_string())?;
-            info["photo"] = json!(q);
+            write_private(&self.photo_file(&id), &bytes).map_err(|e| e.to_string())?;
+            info["photo"] = json!(id);
             info["credit"] = json!(credit);
         }
-        Ok(info)
+        Ok(if info.as_object().is_some_and(|o| o.is_empty()) { Value::Null } else { info })
+    }
+
+    /// A photo from Commons' `IMO <number>` category, which holds photos of the ship
+    /// or, more often, the ship's own category.
+    fn commons_file(&self, imo: u64, name: &str) -> Result<Option<String>, String> {
+        let members = |cat: &str, kind: &str| -> Result<Vec<(u64, String)>, String> {
+            let path = format!("/w/api.php?action=query&format=json&formatversion=2&list=categorymembers&cmlimit=50&cmtype={kind}&cmtitle={}", percent_encode(cat));
+            let r = client::request("https://commons.wikimedia.org", "GET", &path, &[], None)?;
+            if r.status != 200 {
+                return Err(format!("Commons answered {}", r.status));
+            }
+            let v = r.json()?;
+            Ok(v["query"]["categorymembers"].as_array().into_iter().flatten()
+                .filter_map(|m| Some((m["ns"].as_u64()?, m["title"].as_str()?.to_string())))
+                .collect())
+        };
+        let mut files = Vec::new();
+        for (ns, title) in members(&format!("Category:IMO {imo}"), "file|subcat")? {
+            match ns {
+                6 => files.push(title),
+                // Usually one: the ship under its name. More are rare and would cost a request each.
+                14 if files.is_empty() => files.extend(members(&title, "file")?.into_iter().map(|(_, t)| t)),
+                _ => {}
+            }
+        }
+        Ok(pick(&files, imo, name))
     }
 
     /// A 500 px wide JPEG of a Commons file, and who to credit for it.
@@ -155,6 +191,18 @@ fn parse(answer: &Value) -> Option<(Value, Option<String>)> {
     Some((Value::Object(info), image))
 }
 
+/// Prefers a file named for the ship, since a category may also hold harbour views
+/// or photos of its parts. Returns the name without `File:`.
+fn pick(files: &[String], imo: u64, name: &str) -> Option<String> {
+    let name = name.trim().to_lowercase();
+    let by = |f: &dyn Fn(&str) -> bool| files.iter().find(|t| f(&t.to_lowercase())).cloned();
+    by(&|t| t.contains(&imo.to_string()))
+        .or_else(|| by(&|t| name.len() > 2 && t.contains(&name)))
+        .or_else(|| files.first().cloned())
+        .and_then(|t| t.strip_prefix("File:").map(String::from))
+        .filter(|t| { let t = t.to_lowercase(); t.ends_with(".jpg") || t.ends_with(".jpeg") })
+}
+
 /// Commons gives the photographer as HTML, usually a link to their user page.
 fn strip_tags(html: &str) -> String {
     let mut out = String::new();
@@ -195,6 +243,17 @@ mod tests {
     }
 
     #[test]
+    fn picks_a_photo_named_for_the_ship() {
+        let files = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let harbour = files(&["File:Blick auf die Förde.jpg", "File:Color Magic in Oslo.jpg", "File:9349863 Color Magic 2007.jpg"]);
+        assert_eq!(pick(&harbour, 9_349_863, "COLOR MAGIC").as_deref(), Some("9349863 Color Magic 2007.jpg"));
+        assert_eq!(pick(&harbour[..2], 9_349_863, "COLOR MAGIC").as_deref(), Some("Color Magic in Oslo.jpg"));
+        assert_eq!(pick(&harbour[..1], 9_349_863, "COLOR MAGIC").as_deref(), Some("Blick auf die Förde.jpg"), "any photo of the category beats none");
+        assert_eq!(pick(&files(&["File:Plan.svg"]), 1, "X"), None, "only photos");
+        assert_eq!(pick(&[], 1, "X"), None);
+    }
+
+    #[test]
     fn credits_in_plain_text() {
         assert_eq!(strip_tags("<a href=\"//commons.wikimedia.org/wiki/User:Ulf\" title=\"x\">Ulf  Larsen</a> &amp; co"), "Ulf Larsen & co");
     }
@@ -203,18 +262,21 @@ mod tests {
     fn a_known_miss_is_not_asked_again() {
         let dir = std::env::temp_dir().join(format!("oldpad-vessels-{}", crate::util::random_code(8)));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("vessels.json"), serde_json::to_vec(&json!({ "257000000": { "at": now(), "info": null } })).unwrap()).unwrap();
+        std::fs::write(dir.join("vessels.json"), serde_json::to_vec(&json!({ "257000000": { "at": now(), "v": VERSION, "info": null } })).unwrap()).unwrap();
         // Served from the file: no network in tests.
-        assert_eq!(Vessels::open(&dir).get(257_000_000, None).unwrap(), json!({}));
+        assert_eq!(Vessels::open(&dir).get(257_000_000, None, "").unwrap(), json!({}));
     }
 
     #[test]
     #[ignore = "asks Wikidata and Commons over the internet"]
     fn looks_up_a_real_ferry() {
         let dir = std::env::temp_dir().join(format!("oldpad-vessels-{}", crate::util::random_code(8)));
-        let v = Vessels::open(&dir).get(257_847_600, Some(9_769_219)).unwrap();
+        let v = Vessels::open(&dir).get(257_847_600, Some(9_769_219), "BASTO VI").unwrap();
         assert_eq!(v["q"], "Q28026628");
         assert!(v["photo"]["data"].as_str().unwrap().len() > 10_000 && v["credit"].as_str().unwrap().contains("CC"), "{v:?}");
-        assert_eq!(Vessels::open(&dir).get(257_847_600, None).unwrap(), v, "kept on disk");
+        assert_eq!(Vessels::open(&dir).get(257_847_600, None, "").unwrap(), v, "kept on disk");
+        // In Wikidata without a photo; Commons has photos under its IMO number.
+        let v = Vessels::open(&dir).get(257_999_999, Some(9_152_507), "").unwrap();
+        assert!(v["q"].is_string() && v["photo"]["data"].as_str().unwrap().len() > 10_000, "{v:?}");
     }
 }
