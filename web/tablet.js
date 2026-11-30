@@ -26,14 +26,14 @@
     indoor: 'Inne', outdoor: 'Ute', clock: 'Klokken', tomorrow: 'I morgen', on: 'På', off: 'Av', run: 'Kjør', unavailable: 'Utilgjengelig',
     now: 'Nå', today: 'I dag', pair: 'Koble til denne skjermen', pairLead: 'Skann koden med telefonen og logg inn med passnøkkel.',
     or: 'eller åpne', code: 'Kode', waiting: 'Venter på godkjenning…', getting: 'Henter kode…', offline: 'Får ikke kontakt med serveren. Prøver igjen…',
-    calMonth: 'Måned', calWeek: 'Uke', calWork: 'Arbeidsuke', calDay: 'Dag', calList: 'Liste', calComing: 'Kommende', monthsLong: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'], pairPin: 'Tall å taste inn', failed: 'Det gikk ikke.', empty: 'Ingenting her ennå. Velg innhold for skjermen i admin på telefonen.', nothing: 'Ingenting spilles', theme: 'Utseende', version: 'Versjon', updCurrent: 'Oppdatert', updAvailable: 'Ny versjon tilgjengelig:', updDev: 'Utviklingsversjon', updLatest: 'siste versjon', updUnknown: 'Har ikke fått sjekket etter oppdateringer ennå', bellHint: 'Trykk for å lukke', downTitle: 'Svarer ikke:', downOld: 'Verdiene kan være gamle.', graphTemp: 'Temperatur', graphHum: 'Luftfuktighet', graphCo2: 'CO₂', graphWind: 'Vind', noHistory: 'Ingen historikk ennå', nightClock: 'Nattklokke etter 5 minutter uten berøring', nightOff: 'Av', nightOn: 'På', themeAuto: 'Automatisk', themeDay: 'Lyst', themeNight: 'Mørkt', thisScreen: 'Denne skjermen', size: 'Klokke og temperatur', sizeNormal: 'Normal', sizeLarge: 'Store', sizeXl: 'Ekstra store', reload: 'Last inn på nytt', preview: 'Forhåndsvisning: her kan du se, men ikke styre.', next: 'Neste timer', days3: 'Neste dager', rooms: 'Rom', allRooms: 'Alle rom', favourites: 'Favoritter', search: 'Søk etter musikk og radio', searching: 'Søker…', noHits: 'Fant ingenting.', ships: 'Båter i nærheten', noShips: 'Ingen båter innen', radar: 'Radar', chart: 'Sjøkart', map: 'Kart', ago: 'for % min siden', price: 'Strømpris', priceNow: 'Nå', cheapest: 'Billigst', dearest: 'Dyrest', krKwh: 'kr/kWh', noPrices: 'Ingen priser ennå', nowDep: 'Nå', min: 'min', cancelled: 'Innstilt', platform: 'Plf.', noDeps: 'Ingen avganger', noEvents: 'Ingenting i kalenderen', allDay: 'Hele dagen', busy: 'Opptatt', warnings: 'Farevarsler', noWarnings: 'Ingen farevarsler', levels: { 2: 'Gult nivå', 3: 'Oransje nivå', 4: 'Rødt nivå' }, fromT: 'fra', untilT: 'til', more: 'til', source: 'Kilde: Meteorologisk institutt', kn: 'kn', shipKinds: { fishing: 'Fiske', tug: 'Slepebåt', sailing: 'Seilbåt', pleasure: 'Fritidsbåt', fast: 'Hurtigbåt', pilot: 'Los', sar: 'Redning', passenger: 'Passasjer', cargo: 'Last', tanker: 'Tankskip', other: 'Annet' }, yes: 'Ja', no: 'Nei', close: 'Lukk', kinds: { track: 'Sanger', playlist: 'Spillelister', album: 'Album', radio: 'Radio' }
+    calMonth: 'Måned', calWeek: 'Uke', calWork: 'Arbeidsuke', calDay: 'Dag', calList: 'Liste', calComing: 'Kommende', monthsLong: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'], pairPin: 'Tall å taste inn', failed: 'Det gikk ikke.', empty: 'Ingenting her ennå. Velg innhold for skjermen i admin på telefonen.', nothing: 'Ingenting spilles', theme: 'Utseende', version: 'Versjon', updCurrent: 'Oppdatert', updAvailable: 'Ny versjon tilgjengelig:', updDev: 'Utviklingsversjon', updLatest: 'siste versjon', updUnknown: 'Har ikke fått sjekket etter oppdateringer ennå', bellHint: 'Trykk for å lukke', downTitle: 'Svarer ikke:', downOld: 'Verdiene kan være gamle.', graphTemp: 'Temperatur', graphHum: 'Luftfuktighet', graphCo2: 'CO₂', graphWind: 'Vind', noHistory: 'Ingen historikk ennå', nightClock: 'Nattklokke etter 5 minutter uten berøring', nightOff: 'Av', nightOn: 'På', themeAuto: 'Automatisk', themeDay: 'Lyst', themeNight: 'Mørkt', thisScreen: 'Denne skjermen', size: 'Klokke og temperatur', sizeNormal: 'Normal', sizeLarge: 'Store', sizeXl: 'Ekstra store', reload: 'Last inn på nytt', preview: 'Forhåndsvisning: her kan du se, men ikke styre.', next: 'Neste timer', days3: 'Neste dager', rooms: 'Rom', allRooms: 'Alle rom', favourites: 'Favoritter', search: 'Søk etter musikk og radio', searching: 'Søker…', noHits: 'Fant ingenting.', ships: 'Båter i nærheten', noShips: 'Ingen båter innen', radar: 'Radar', chart: 'Sjøkart', map: 'Kart', ago: 'for % min siden', price: 'Strømpris', priceNow: 'Nå', cheapest: 'Billigst', dearest: 'Dyrest', krKwh: 'kr/kWh', noPrices: 'Ingen priser ennå', nowDep: 'Nå', min: 'min', cancelled: 'Innstilt', platform: 'Plf.', noDeps: 'Ingen avganger', noEvents: 'Ingenting i kalenderen', allDay: 'Hele dagen', busy: 'Opptatt', warnings: 'Farevarsler', noWarnings: 'Ingen farevarsler', levels: { 2: 'Gult nivå', 3: 'Oransje nivå', 4: 'Rødt nivå' }, fromT: 'fra', untilT: 'til', more: 'til', source: 'Kilde: Meteorologisk institutt', kn: 'kn', shipKinds: { fishing: 'Fiske', tug: 'Slepebåt', sailing: 'Seilbåt', pleasure: 'Fritidsbåt', fast: 'Hurtigbåt', pilot: 'Los', sar: 'Redning', passenger: 'Passasjer', cargo: 'Last', tanker: 'Tankskip', other: 'Annet' }, log: { tab: 'Logg', ships: 'båter', passes: 'passeringer', count: 'Passeringer', search: 'Søk etter navn, MMSI eller kallesignal', last: 'Sist sett', first: 'Først sett', often: 'Oftest', fast: 'Raskest', slow: 'Saktest', near: 'Nærmest', far: 'Lengst unna', big: 'Størst', newest: 'Nyest', size: 'Størrelse', call: 'Kallesignal', dest: 'Destinasjon', none: 'Ingen båter logget ennå', loading: 'Henter…' }, yes: 'Ja', no: 'Nei', close: 'Lukk', kinds: { track: 'Sanger', playlist: 'Spillelister', album: 'Album', radio: 'Radio' }
   }, en: {
     days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
     indoor: 'Indoor', outdoor: 'Outdoor', clock: 'Time', tomorrow: 'Tomorrow', on: 'On', off: 'Off', run: 'Run', unavailable: 'Unavailable',
     now: 'Now', today: 'Today', pair: 'Pair this screen', pairLead: 'Scan the code with your phone and sign in with your passkey.',
     or: 'or open', code: 'Code', waiting: 'Waiting for approval…', getting: 'Getting a code…', offline: 'Cannot reach the server. Retrying…',
-    calMonth: 'Month', calWeek: 'Week', calWork: 'Work week', calDay: 'Day', calList: 'List', calComing: 'Coming up', monthsLong: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], pairPin: 'Number to type', failed: 'That did not work.', empty: 'Nothing here yet. Choose what this screen shows in the admin page on your phone.', nothing: 'Nothing playing', theme: 'Appearance', version: 'Version', updCurrent: 'Up to date', updAvailable: 'Update available:', updDev: 'Development build', updLatest: 'latest release', updUnknown: 'Could not check for updates yet', bellHint: 'Tap to close', downTitle: 'Not responding:', downOld: 'Values may be old.', graphTemp: 'Temperature', graphHum: 'Humidity', graphCo2: 'CO₂', graphWind: 'Wind', noHistory: 'No history yet', nightClock: 'Night clock after 5 idle minutes', nightOff: 'Off', nightOn: 'On', themeAuto: 'Automatic', themeDay: 'Light', themeNight: 'Dark', thisScreen: 'This screen', size: 'Clock and temperature', sizeNormal: 'Normal', sizeLarge: 'Large', sizeXl: 'Extra large', reload: 'Reload', preview: 'Preview: look, but no controls.', next: 'Next hours', days3: 'Coming days', rooms: 'Rooms', allRooms: 'All rooms', favourites: 'Favourites', search: 'Search music and radio', searching: 'Searching…', noHits: 'Nothing found.', ships: 'Ships nearby', noShips: 'No ships within', radar: 'Radar', chart: 'Chart', map: 'Map', ago: '% min ago', price: 'Electricity price', priceNow: 'Now', cheapest: 'Cheapest', dearest: 'Dearest', krKwh: 'kr/kWh', noPrices: 'No prices yet', nowDep: 'Now', min: 'min', cancelled: 'Cancelled', platform: 'Pl.', noDeps: 'No departures', noEvents: 'Nothing on the calendar', allDay: 'All day', busy: 'Busy', warnings: 'Weather warnings', noWarnings: 'No weather warnings', levels: { 2: 'Yellow level', 3: 'Orange level', 4: 'Red level' }, fromT: 'from', untilT: 'until', more: 'more', source: 'Source: MET Norway', kn: 'kn', shipKinds: { fishing: 'Fishing', tug: 'Tug', sailing: 'Sailing', pleasure: 'Pleasure', fast: 'High speed', pilot: 'Pilot', sar: 'Rescue', passenger: 'Passenger', cargo: 'Cargo', tanker: 'Tanker', other: 'Other' }, yes: 'Yes', no: 'No', close: 'Close', kinds: { track: 'Songs', playlist: 'Playlists', album: 'Albums', radio: 'Radio' }
+    calMonth: 'Month', calWeek: 'Week', calWork: 'Work week', calDay: 'Day', calList: 'List', calComing: 'Coming up', monthsLong: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], pairPin: 'Number to type', failed: 'That did not work.', empty: 'Nothing here yet. Choose what this screen shows in the admin page on your phone.', nothing: 'Nothing playing', theme: 'Appearance', version: 'Version', updCurrent: 'Up to date', updAvailable: 'Update available:', updDev: 'Development build', updLatest: 'latest release', updUnknown: 'Could not check for updates yet', bellHint: 'Tap to close', downTitle: 'Not responding:', downOld: 'Values may be old.', graphTemp: 'Temperature', graphHum: 'Humidity', graphCo2: 'CO₂', graphWind: 'Wind', noHistory: 'No history yet', nightClock: 'Night clock after 5 idle minutes', nightOff: 'Off', nightOn: 'On', themeAuto: 'Automatic', themeDay: 'Light', themeNight: 'Dark', thisScreen: 'This screen', size: 'Clock and temperature', sizeNormal: 'Normal', sizeLarge: 'Large', sizeXl: 'Extra large', reload: 'Reload', preview: 'Preview: look, but no controls.', next: 'Next hours', days3: 'Coming days', rooms: 'Rooms', allRooms: 'All rooms', favourites: 'Favourites', search: 'Search music and radio', searching: 'Searching…', noHits: 'Nothing found.', ships: 'Ships nearby', noShips: 'No ships within', radar: 'Radar', chart: 'Chart', map: 'Map', ago: '% min ago', price: 'Electricity price', priceNow: 'Now', cheapest: 'Cheapest', dearest: 'Dearest', krKwh: 'kr/kWh', noPrices: 'No prices yet', nowDep: 'Now', min: 'min', cancelled: 'Cancelled', platform: 'Pl.', noDeps: 'No departures', noEvents: 'Nothing on the calendar', allDay: 'All day', busy: 'Busy', warnings: 'Weather warnings', noWarnings: 'No weather warnings', levels: { 2: 'Yellow level', 3: 'Orange level', 4: 'Red level' }, fromT: 'from', untilT: 'until', more: 'more', source: 'Source: MET Norway', kn: 'kn', shipKinds: { fishing: 'Fishing', tug: 'Tug', sailing: 'Sailing', pleasure: 'Pleasure', fast: 'High speed', pilot: 'Pilot', sar: 'Rescue', passenger: 'Passenger', cargo: 'Cargo', tanker: 'Tanker', other: 'Other' }, log: { tab: 'Log', ships: 'ships', passes: 'passes', count: 'Passes', search: 'Search name, MMSI or call sign', last: 'Last seen', first: 'First seen', often: 'Most often', fast: 'Fastest', slow: 'Slowest', near: 'Closest', far: 'Farthest', big: 'Largest', newest: 'Newest', size: 'Size', call: 'Call sign', dest: 'Destination', none: 'No ships logged yet', loading: 'Loading…' }, yes: 'Yes', no: 'No', close: 'Close', kinds: { track: 'Songs', playlist: 'Playlists', album: 'Albums', radio: 'Radio' }
   } };
   var T = TEXTS[NB ? 'nb' : 'en'];
   // Household settings from the server; these defaults hold until the first load.
@@ -1371,7 +1371,8 @@
         '<span class="sd">' + km(s.km) + '<span class="sub">' + (s.age >= 300 ? T.ago.replace('%', Math.round(s.age / 60)) : moving ? num(s.kn, 0) + ' ' + T.kn + ' <i class="arr"' + rot(s.cog) + '>↑</i>' : '—') + '</span></span></div>';
     }
     var view = load(SHIPVIEW_KEY) || 'radar';
-    var head = '<div class="ships-head"><span class="sub">' + T.ships + '</span>' + choices('shipview', view, [['radar', T.radar], ['chart', T.chart], ['map', T.map]]) + '</div>';
+    var head = '<div class="ships-head"><span class="sub">' + T.ships + '</span>' + choices('shipview', view, [['radar', T.radar], ['chart', T.chart], ['map', T.map], ['log', T.log.tab]]) + '</div>';
+    if (view === 'log') { return '<div class="card ships">' + head + logHtml(e) + '</div>'; }
     if (view !== 'radar' && val(e, 'home')) {
       return '<div class="card ships">' + head + mapHtml(e, list, r, view === 'chart' ? 'sjokartraster' : 'grunnkart') + '</div>';
     }
@@ -1380,6 +1381,104 @@
       '<span class="rl">' + km(r / 3) + '</span><span class="rl l2">' + km(2 * r / 3) + '</span><span class="rl l3">' + km(r) + '</span>' +
       '<span class="n">N</span><span class="home"></span>' + dots + '</div>' +
       '<div class="ship-list">' + (rows || '<p class="muted">' + T.noShips + ' ' + km(r) + '</p>') + '</div></div></div>';
+  }
+
+  // ------------------------------------------------------------- ship log
+
+  var shipLog = null, shipLogAt = 0, shipSort = 'last', shipQ = '', shipOpen = null;
+
+  // Every ship that came within the radius, from the server's log; refreshed every 5 minutes at most.
+  function logLoad(e) {
+    var at = new Date().getTime();
+    if (at - shipLogAt < 300000) { return; }
+    shipLogAt = at;
+    request('GET', '/api/tablet/history?id=' + encodeURIComponent(e.id) + (PREVIEW ? '&preview=' + PREVIEW : ''), null, {}, function (status, data) {
+      var m;
+      if (status === 200 && data) {
+        shipLog = [];
+        for (m in data) { if (data.hasOwnProperty(m)) { data[m].mmsi = Number(m); shipLog.push(data[m]); } }
+      } else if (!shipLog) { shipLog = []; }
+      if (page === 'ships') { render(); }
+    });
+  }
+
+  function dateTime(sec) {
+    var d = new Date(sec * 1000);
+    return d.getDate() + '. ' + T.monthsLong[d.getMonth()] + ' ' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  // Today: the time; else the date.
+  function dateShort(sec) {
+    var d = new Date(sec * 1000);
+    return d.toDateString() === new Date().toDateString() ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : d.getDate() + '.' + (d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(2);
+  }
+  function knots(v) { return num(v, 1) + ' ' + T.kn; }
+
+  // The ship with the highest (or lowest) `key`.
+  function best(list, key, low) {
+    var b = null, i;
+    for (i = 0; i < list.length; i++) {
+      if (typeof list[i][key] === 'number' && (!b || (low ? list[i][key] < b[key] : list[i][key] > b[key]))) { b = list[i]; }
+    }
+    return b;
+  }
+
+  var SORTS = {
+    last: function (a, b) { return b.last - a.last; },
+    passes: function (a, b) { return b.passes - a.passes || b.last - a.last; },
+    near: function (a, b) { return a.near - b.near; },
+    fast: function (a, b) { return (b.fast || 0) - (a.fast || 0); }
+  };
+
+  // The ships matching the search, sorted; the first 200 (an old iPad draws no more quickly).
+  function logRows() {
+    var q = shipQ.toLowerCase().replace(/^\s+|\s+$/g, ''), out = [], i, s, html = '';
+    for (i = 0; i < shipLog.length; i++) {
+      s = shipLog[i];
+      if (!q || ((s.name || '') + ' ' + s.mmsi + ' ' + (s.call || '')).toLowerCase().indexOf(q) >= 0) { out.push(s); }
+    }
+    out.sort(SORTS[shipSort]);
+    for (i = 0; i < out.length && i < 200; i++) {
+      s = out[i];
+      html += '<div class="sh" data-act="shipopen" data-mmsi="' + s.mmsi + '"><span class="sw k-' + shipKind(s.type) + '"></span><span class="sn">' + esc(shipName(s)) +
+        '<span class="sub">' + T.shipKinds[shipKind(s.type)] + ' · ' + s.passes + ' ' + T.log.passes + '</span></span>' +
+        '<span class="sd">' + km(s.near) + '<span class="sub">' + dateShort(s.last) + '</span></span></div>';
+    }
+    return html || '<p class="muted">' + (shipLog.length ? T.noHits : T.log.none) + '</p>';
+  }
+
+  function logHtml(e) {
+    logLoad(e);
+    if (!shipLog) { return '<p class="muted">' + T.log.loading + '</p>'; }
+    var tops = [[T.log.often, 'passes', false, function (v) { return v + ' ' + T.log.passes; }], [T.log.fast, 'fast', false, knots], [T.log.slow, 'slow', true, knots],
+      [T.log.near, 'near', true, km], [T.log.far, 'far', false, km], [T.log.big, 'len', false, function (v) { return v + ' m'; }], [T.log.newest, 'first', false, dateShort]];
+    var html = '', passes = 0, i, s;
+    for (i = 0; i < shipLog.length; i++) { passes += shipLog[i].passes; }
+    for (i = 0; i < tops.length; i++) {
+      s = best(shipLog, tops[i][1], tops[i][2]);
+      if (s) { html += '<div class="top" data-act="shipopen" data-mmsi="' + s.mmsi + '"><span class="sub">' + tops[i][0] + '</span><b>' + esc(shipName(s)) + '</b><span>' + tops[i][3](s[tops[i][1]]) + '</span></div>'; }
+    }
+    return '<div class="log-sum">' + shipLog.length + ' ' + T.log.ships + ' · ' + passes + ' ' + T.log.passes + '</div>' +
+      '<div class="tops">' + html + '</div>' +
+      '<div class="search"><input type="search" id="shipq" placeholder="' + T.log.search + '" value="' + esc(shipQ) + '" autocomplete="off" autocorrect="off"></div>' +
+      '<div class="log-sort">' + choices('shipsort', shipSort, [['last', T.log.last], ['passes', T.log.often], ['near', T.log.near], ['fast', T.log.fast]]) + '</div>' +
+      '<div id="shiplist" class="ship-log">' + logRows() + '</div>' + shipSheet();
+  }
+
+  // One ship's card, with links to look it up on the web (they open in Safari).
+  function shipSheet() {
+    var s = null, i;
+    for (i = 0; shipOpen && i < shipLog.length; i++) { if (shipLog[i].mmsi === shipOpen) { s = shipLog[i]; } }
+    if (!s) { return ''; }
+    function row(label, v) {
+      return v === undefined || v === null || v === '' ? '' : '<div class="ctl line"><div class="ctl-t">' + label + '</div><div class="ctl-x"><span class="ctl-v">' + v + '</span></div></div>';
+    }
+    return '<div class="sheet-bg" data-act="shipclose"><div class="sheet" data-act="none"><span class="x" data-act="shipclose">✕</span>' +
+      '<div class="sheet-h">' + esc(shipName(s)) + '</div><div class="sub">' + T.shipKinds[shipKind(s.type)] + '</div>' +
+      row('MMSI', s.mmsi) + row('IMO', s.imo) + row(T.log.call, esc(s.call)) + row(T.log.size, s.len ? s.len + (s.beam ? ' × ' + s.beam : '') + ' m' : '') + row(T.log.dest, esc(s.dest)) +
+      row(T.log.first, dateTime(s.first)) + row(T.log.last, dateTime(s.last)) + row(T.log.count, s.passes) + row(T.log.near, km(s.near)) + row(T.log.far, km(s.far)) +
+      row(T.log.fast, s.fast ? knots(s.fast) : '') + row(T.log.slow, s.slow ? knots(s.slow) : '') +
+      '<div class="links"><span class="fav" data-act="link" data-href="https://www.marinetraffic.com/en/ais/details/ships/mmsi:' + s.mmsi + '">MarineTraffic</span>' +
+      '<span class="fav" data-act="link" data-href="https://www.vesselfinder.com/vessels/details/' + s.mmsi + '">VesselFinder</span></div></div></div>';
   }
 
   // Web Mercator pixels of a place at zoom z.
@@ -1773,6 +1872,17 @@
       save(SHIPVIEW_KEY, el.getAttribute('data-value'));
       mapZoom = 0;
       render();
+    } else if (act === 'shipopen') {
+      shipOpen = Number(el.getAttribute('data-mmsi'));
+      render();
+    } else if (act === 'shipclose') {
+      shipOpen = null;
+      render();
+    } else if (act === 'shipsort') {
+      shipSort = el.getAttribute('data-value');
+      render();
+    } else if (act === 'link') {
+      window.open(el.getAttribute('data-href'), '_blank');
     } else if (act === 'zoom') {
       mapZoom = Math.max(-3, Math.min(4, mapZoom + parseInt(el.getAttribute('data-step'), 10)));
       render();
@@ -1911,10 +2021,13 @@
     onTap(ev);
   }, false);
   document.addEventListener('submit', function (ev) { ev.preventDefault(); runSearch(); }, false);
-  document.addEventListener('focus', function (ev) { if (ev.target && ev.target.id === 'q') { typing = true; } }, true);
+  document.addEventListener('focus', function (ev) { if (ev.target && (ev.target.id === 'q' || ev.target.id === 'shipq')) { typing = true; } }, true);
   document.addEventListener('blur', function (ev) {
-    if (ev.target && ev.target.id === 'q') { typing = false; query = ev.target.value; setTimeout(render, 0); }
+    if (ev.target && ev.target.id === 'q') { query = ev.target.value; }
+    if (ev.target && (ev.target.id === 'q' || ev.target.id === 'shipq')) { typing = false; setTimeout(render, 0); }
   }, true);
+  // The ship log filters as you type, redrawing only its list so the keyboard stays up.
+  document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'shipq') { shipQ = ev.target.value; $('shiplist').innerHTML = logRows(); } }, false);
   document.addEventListener('input', onSlide, false);
   document.addEventListener('change', onSlide, false);
   setInterval(tick, 10000);

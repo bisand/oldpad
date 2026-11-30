@@ -387,6 +387,26 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px;
 .map .credit { position: absolute; right: 6px; bottom: 4px; padding: 1px 6px; font-size: 11px; color: #333; background: rgba(255, 255, 255, 0.75); border-radius: 4px; }
 .ship.old, .sh.old { opacity: 0.45; } /* not heard for 5 minutes */
 
+/* ---------- ship log ---------- */
+.log-sum { margin: 6px 0 10px; font-size: 15px; color: #9ca3af; }
+.tops { font-size: 0; }
+.top { display: inline-block; vertical-align: top; width: 23.5%; margin: 0 2% 10px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #26282e; font-size: 15px; }
+.top:nth-child(4n) { margin-right: 0; }
+.day .top { border-color: #d9dce1; }
+.top b, .top span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top b { font-weight: 500; margin: 2px 0; }
+.log-sort .choices { margin: 0 0 8px; }
+.log-sort .choices .fav { width: 23.5%; padding: 10px 4px; font-size: 15px; }
+.ship-log .sh .sn { right: 104px; }
+.ship-log .sh .sd { width: 100px; }
+.sheet .links { margin-top: 14px; font-size: 0; }
+.sheet .links .fav { width: 48%; margin-right: 4%; padding: 12px 4px; font-size: 16px; }
+.sheet .links .fav:last-child { margin-right: 0; }
+@media (max-width: 900px) {
+  .top { width: 49%; }
+  .top:nth-child(2n) { margin-right: 0; }
+}
+
 /* ---------- electricity price ---------- */
 .p-low { color: #4cc38a; } .p-mid { color: #e5e7eb; } .p-high { color: #ff7b72; }
 .day .p-mid { color: #1c1d21; }
