@@ -104,6 +104,18 @@
     setTimeout(mark, 4100);
   }
 
+  // A touch browser waits about 300 ms after a tap, in case of a double tap, before it submits.
+  // So grey the button as the finger lands, and take it back if no press follows.
+  function touched(ev) {
+    var b = ev.target;
+    while (b && b.nodeName !== 'BUTTON') { b = b.parentNode; }
+    if (!b || busy || !b.form || (b.form.getAttribute('method') || '').toLowerCase() !== 'post') { return; }
+    if ((' ' + b.className + ' ').indexOf(' pressed ') < 0) { b.className += (b.className ? ' ' : '') + 'pressed'; }
+    setTimeout(function () { if (!pressed || pressedButton() !== b) { unmark(b); } }, 1500);
+  }
+  document.addEventListener('touchstart', touched, false);
+  document.addEventListener('mousedown', touched, false);
+
   function show(html) {
     var body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html), doc = document.implementation.createHTMLDocument('');
     if (!body) { return false; }
