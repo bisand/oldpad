@@ -1,0 +1,19 @@
+---
+permalink: /llms.txt
+eleventyExcludeFromCollections: true
+---
+# oldpad
+
+> oldpad turns an old iPad (iOS 5 and later) or a Kindle into a wall panel for your lights, heating, music and weather. It is free, open source (MIT) and self-hosted: one small server written in Rust, run with Docker, with integrations for Homey and Home Assistant. Made by BogenTech AS (https://www.bogentech.no).
+
+- [Source code](https://github.com/bisand/oldpad)
+- [Releases](https://github.com/bisand/oldpad/releases)
+- [Issues](https://github.com/bisand/oldpad/issues)
+
+## Docs
+{% for section in nav %}
+### {{ section.title }}
+{% for p in section.pages %}
+- [{{ p.title }}](https://bisand.github.io/oldpad{{ p.url }})
+{%- endfor %}
+{% endfor %}
