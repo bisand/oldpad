@@ -128,8 +128,10 @@
       if (told(xhr)) { return; }
       try { shown = xhr.status === 200 && show(xhr.responseText); } catch (e) { shown = false; }
       // Reloading is a plain GET, so it can never press the control a second time.
-      // With no answer at all, stay on this page: a reload would show the browser's error.
-      if (!shown && xhr.status !== 0) { window.location.reload(); }
+      // With no answer, or the proxy's while oldpad restarts, stay on this page and try again:
+      // a reload would leave the browser on its error page, with no script to come back.
+      if (shown) { return; }
+      if (xhr.status === 0 || xhr.status >= 500) { later(5000); } else { window.location.reload(); }
     };
     xhr.send(fields.join('&'));
   }, false);

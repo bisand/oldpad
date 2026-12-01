@@ -109,6 +109,8 @@ struct Health {
     drops: VecDeque<u64>,
     errors: VecDeque<u64>,
     last_error: String,
+    /// Seconds the screen's page had been open at its last report.
+    up: u64,
 }
 
 /// Screens are paired but still untrusted input: counts and text are bounded here.
@@ -117,6 +119,22 @@ fn note_events(events: &mut VecDeque<u64>, count: u64, t: u64) {
     while events.front().is_some_and(|e| t.saturating_sub(*e) > DAY) || events.len() > HEALTH_EVENTS {
         events.pop_front();
     }
+}
+
+/// What a screen's report says about its page, for the log: whether it lived through a
+/// restart of oldpad, came back after going quiet, or was loaded afresh. Finds out why a
+/// Kindle's browser page goes away, which the screen itself cannot tell.
+fn page_note(last: u64, last_up: u64, t: u64, up: u64) -> Option<String> {
+    let min = |s: u64| s / 60;
+    if last == 0 {
+        return Some(format!("reporting, page open {} min", min(up)));
+    }
+    let quiet = t.saturating_sub(last);
+    if up < last_up {
+        return Some(format!("page loaded afresh after {} min open, {} min since its last report", min(last_up), min(quiet)));
+    }
+    // The page stayed open: the screen or its network was away, not the page.
+    (quiet > 300).then(|| format!("reporting again after {} min quiet, page open {} min", min(quiet), min(up)))
 }
 
 fn clipped(text: &str, most: usize) -> String {
@@ -282,8 +300,14 @@ impl App {
 
     pub fn report_health(&self, device_id: &str, browser: &str, r: &Value) {
         let t = now();
+        let name = self.store.lock().unwrap().data.devices.iter().find(|d| d.id == device_id).map(|d| d.name.clone()).unwrap_or_default();
         let mut all = self.health.lock().unwrap();
         let h = all.entry(device_id.to_string()).or_default();
+        let up = r["up"].as_u64().unwrap_or(0);
+        if let Some(note) = page_note(h.reported, h.up, t, up) {
+            eprintln!("screen {}: {note}", clipped(&name, 60));
+        }
+        h.up = up;
         h.reported = t;
         h.browser = clipped(browser, 300);
         h.width = r["width"].as_u64().unwrap_or(0).min(20_000);
@@ -625,6 +649,14 @@ pub fn sse(event: &str, data: &Value) -> String {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn notes_what_happened_to_a_page() {
+        assert_eq!(page_note(0, 0, 1000, 600).as_deref(), Some("reporting, page open 10 min"), "first report since oldpad started");
+        assert_eq!(page_note(1000, 600, 1060, 660), None, "a minute later, all well");
+        assert_eq!(page_note(1000, 3600, 1060, 3).as_deref(), Some("page loaded afresh after 60 min open, 1 min since its last report"));
+        assert_eq!(page_note(1000, 600, 2800, 2400).as_deref(), Some("reporting again after 30 min quiet, page open 40 min"), "network gone, page stayed");
+    }
 
     pub fn test_app() -> Arc<App> {
         let dir = std::env::temp_dir().join(format!("oldpad-app-{}", random_code(8)));
