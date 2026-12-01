@@ -158,6 +158,10 @@ pub fn route(app: &App, req: &Request, s: &[&str]) -> Response {
             }
             None => Response::error(401, "Not paired"),
         },
+        ("GET", ["kindle", "wait"]) => match screen_device(app, req) {
+            Some(device) => wait(app, &device),
+            None => Response::error(401, "Not paired"),
+        },
         ("GET", ["kindle", "app.js"]) => Response::new(200, "text/javascript; charset=utf-8", PAGE_JS).header("Cache-Control", "no-cache"),
         ("GET", ["kindle", "health.js"]) => Response::new(200, "text/javascript; charset=utf-8", crate::app::HEALTH_JS).header("Cache-Control", "no-cache"),
         ("GET", ["kindle", "icons.png"]) => Response::new(200, "image/png", ICON_SHEET).header("Cache-Control", "public, max-age=86400"),
@@ -225,6 +229,30 @@ fn html(title: &str, refresh: u32, refresh_to: &str, body: &str, live: bool) -> 
 
 fn form_token(device: &Device) -> String {
     sha256_hex(&format!("kindle-form:{}", device.token_hash))
+}
+
+/// How long a Kindle's wait is held open when nothing happens; well under the proxy's timeouts.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(25);
+
+/// Long polling, for a browser with no EventSource: answers with the name of the first event
+/// for this screen (`entity`, `reload`, `refresh`, `revoked`), or 204 after `WAIT` without one.
+fn wait(app: &App, device: &Device) -> Response {
+    if app.take_reload(&device.id) {
+        return Response::new(200, "text/plain", "refresh").header("Cache-Control", "no-store");
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let id = app.add_client(device, tx);
+    let got = rx.recv_timeout(WAIT);
+    app.remove_client(id);
+    match got {
+        Ok(msg) => {
+            let name = msg.strip_prefix("event: ").and_then(|m| m.split('\n').next()).unwrap_or("reload");
+            Response::new(200, "text/plain", name.to_string()).header("Cache-Control", "no-store")
+        }
+        // Cut off by `end_device_streams` or a removed screen: the page finds out on its next load.
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Response::new(200, "text/plain", "revoked").header("Cache-Control", "no-store"),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Response::new(204, "text/plain", "").header("Cache-Control", "no-store"),
+    }
 }
 
 fn screen_device(app: &App, req: &Request) -> Option<Device> {
@@ -1022,6 +1050,32 @@ mod tests {
 
     fn item(id: &str, on: Option<bool>) -> Item {
         Item { id: id.into(), name: id.into(), class: "light".into(), on, runs: on.is_none(), detail: None }
+    }
+
+    #[test]
+    fn a_wait_answers_with_what_happened() {
+        use crate::app::{tests::test_app, PairTarget};
+        let app = test_app();
+        let p = app.new_pairing().unwrap();
+        let device = app.approve_pairing(&p.code, &p.pin, "K", PairTarget::New).unwrap();
+        let said = |res: Response| match res.body {
+            crate::http::Body::Bytes(b) => (res.status, String::from_utf8(b).unwrap()),
+            _ => panic!("not a plain answer"),
+        };
+        let waiting = {
+            let (app, device) = (app.clone(), device.clone());
+            std::thread::spawn(move || wait(&app, &device))
+        };
+        while !app.live(&device.id) {
+            std::thread::yield_now();
+        }
+        app.notify_device(&device.id, "reload");
+        assert_eq!(said(waiting.join().unwrap()), (200, "reload".into()));
+        assert!(!app.live(&device.id), "a finished wait leaves no listener behind");
+
+        app.mark_polled(&device.id); // as `screen_device` does for every wait
+        app.reload_screen(&device.id);
+        assert_eq!(said(wait(&app, &device)), (200, "refresh".into()), "a reload asked for between waits is not lost");
     }
 
     #[test]

@@ -87,6 +87,7 @@ pub enum Challenge {
 }
 
 struct Client {
+    id: usize,
     device_id: String,
     tiles: HashSet<String>,
     tx: Sender<String>,
@@ -152,6 +153,7 @@ pub struct App {
     pub challenges: Mutex<HashMap<String, (Challenge, u64)>>,
     tickets: Mutex<HashMap<String, (String, u64)>>,
     clients: Mutex<Vec<Client>>,
+    next_client: AtomicUsize,
     /// When each Kindle last asked for anything: its browser may hold no stream.
     polled: Mutex<HashMap<String, u64>>,
     health: Mutex<HashMap<String, Health>>,
@@ -184,6 +186,7 @@ impl App {
             challenges: Mutex::new(HashMap::new()),
             tickets: Mutex::new(HashMap::new()),
             clients: Mutex::new(Vec::new()),
+            next_client: AtomicUsize::new(0),
             polled: Mutex::new(HashMap::new()),
             health: Mutex::new(HashMap::new()),
             reloads: Mutex::new(HashSet::new()),
@@ -364,14 +367,22 @@ impl App {
         self.reloads.lock().unwrap().retain(|id| ids.contains(id));
     }
 
-    pub fn add_client(&self, device: &Device, tx: Sender<String>) {
+    /// Returns the id that `remove_client` takes.
+    pub fn add_client(&self, device: &Device, tx: Sender<String>) -> usize {
+        let id = self.next_client.fetch_add(1, Ordering::Relaxed);
         let mut clients = self.clients.lock().unwrap();
         // shortcut: a fixed cap per device; raise it if one tablet ever needs several streams.
         let open = clients.iter().filter(|c| c.device_id == device.id).count();
         if open >= 3 {
             clients.retain(|c| c.device_id != device.id);
         }
-        clients.push(Client { device_id: device.id.clone(), tiles: device.allowed(), tx });
+        clients.push(Client { id, device_id: device.id.clone(), tiles: device.allowed(), tx });
+        id
+    }
+
+    /// For a listener that leaves before anything is sent to it, such as a Kindle's wait.
+    pub fn remove_client(&self, id: usize) {
+        self.clients.lock().unwrap().retain(|c| c.id != id);
     }
 
     /// Tells a screen, and every screen sharing its layout, to show the new one.

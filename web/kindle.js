@@ -145,7 +145,26 @@
     events.addEventListener('refresh', function () { window.location.reload(); }, false);
     events.addEventListener('revoked', function () { window.location.reload(); }, false);
   }
-  setInterval(function () { later(0); }, window.EventSource ? 60000 : 15000);
+  // Without one (a Kindle), long polling: the server answers a wait when something changes.
+  function wait(failed) {
+    var xhr = new XMLHttpRequest(), sent = new Date().getTime();
+    // The time keeps an old browser from answering out of its cache.
+    xhr.open('GET', '/kindle/wait?t=' + sent, true);
+    xhr.onreadystatechange = function () {
+      var what, ok;
+      if (xhr.readyState !== 4) { return; }
+      what = xhr.status === 200 ? xhr.responseText : '';
+      if (what === 'refresh' || what === 'revoked') { window.location.reload(); return; }
+      if (what === 'entity') { later(1000); } else if (what || (failed && xhr.status === 204)) { later(100); }
+      // A wait cut short by something in between must not turn into a tight loop.
+      ok = xhr.status === 200 || (xhr.status === 204 && new Date().getTime() - sent > 5000);
+      if (!ok && xhr.status !== 204 && window.oldpadHealth) { window.oldpadHealth.drop(); }
+      setTimeout(function () { wait(!ok); }, ok ? 0 : 15000);
+    };
+    xhr.send();
+  }
+  if (!window.EventSource) { wait(false); }
+  setInterval(function () { later(0); }, 60000);
   tick();
   setInterval(tick, 5000);
   if (window.oldpadHealth) {
