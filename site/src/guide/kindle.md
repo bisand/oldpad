@@ -10,7 +10,7 @@ A Kindle becomes an e-ink remote for lights, heating, scenes and music. You don'
 
 ## Set it up
 
-1. Connect the Kindle to Wi-Fi and open its **Experimental Browser**.
+1. Connect the Kindle to Wi-Fi and open its **Web Browser** (in the menu, top right).
 2. Go to your oldpad address followed by `/kindle`, for example `https://dash.example.com/kindle`.
 3. Start pairing. The page shows a QR code and a number.
 4. Scan the code with your phone, sign in with your passkey, type the number and name the screen.
