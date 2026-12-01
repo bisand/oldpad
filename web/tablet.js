@@ -310,7 +310,7 @@
           var was = ent.capabilities[msg.capability].value;
           ent.capabilities[msg.capability].value = msg.value;
           if (msg.id === layout.panels.doorbell && msg.capability.indexOf('alarm_') === 0 && msg.value === true && was !== true) { bellRing(); }
-          render();
+          soon();
         }
       }, false);
       es.addEventListener('reload', function () { loadState(); }, false);
@@ -1713,6 +1713,73 @@
     return homePage();
   }
 
+  // AIS and sensors can send several events a second: draw once for a burst.
+  var soonTimer = null;
+  function soon() {
+    if (!soonTimer) { soonTimer = setTimeout(function () { soonTimer = null; render(); }, 100); }
+  }
+
+  // Makes `old`'s children match `nu`'s by changing only what differs, so unchanged parts
+  // (photos, scroll positions, a focused field) stay as they are and old hardware
+  // re-lays out only what moved. Inline styles are left alone: the page sets them itself (place, fitHome).
+  function morph(old, nu) {
+    var a = old.firstChild, b = nu.firstChild, na, nb;
+    while (b) {
+      nb = b.nextSibling;
+      if (!a) {
+        old.appendChild(b);
+      } else {
+        na = a.nextSibling;
+        if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) {
+          old.replaceChild(b, a);
+        } else if (a.nodeType === 1) {
+          attrs(a, b);
+          morph(a, b);
+        } else if (a.nodeValue !== b.nodeValue) {
+          a.nodeValue = b.nodeValue;
+        }
+        a = na;
+      }
+      b = nb;
+    }
+    while (a) { na = a.nextSibling; old.removeChild(a); a = na; }
+  }
+
+  function attrs(a, b) {
+    var i, n, v;
+    for (i = 0; i < b.attributes.length; i++) {
+      n = b.attributes[i].name;
+      v = b.attributes[i].value;
+      if (a.getAttribute(n) !== v) { a.setAttribute(n, v); }
+    }
+    for (i = a.attributes.length - 1; i >= 0; i--) {
+      n = a.attributes[i].name;
+      if (n !== 'style' && !b.hasAttribute(n)) { a.removeAttribute(n); }
+    }
+    if (a.nodeName === 'INPUT' && a !== document.activeElement && a.value !== b.value) { a.value = b.value; }
+  }
+
+  // Draws `html` into `root`, touching the page only where it changed. False when nothing did.
+  var drawn = {};
+  function patch(root, html) {
+    if (drawn[root.id] === html) { return false; }
+    if (drawn[root.id] === undefined) {
+      root.innerHTML = html;
+    } else {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      morph(root, tmp);
+    }
+    drawn[root.id] = html;
+    return true;
+  }
+
+  // For marks put on the page by hand (a pressed tile): compare the page with what it should be.
+  function recheck() {
+    drawn.page = null;
+    render();
+  }
+
   function render() {
     if (typing || asleep) { return; } // waking redraws
     if (new Date().getTime() < holdUntil) {
@@ -1729,8 +1796,8 @@
       rail += '<a data-act="page" data-page="' + esc(p.id) + '" class="own' + (p.id === page ? ' on' : '') + '">' + icon(p.icon) + '<span class="rail-name">' + esc(p.name) + '</span></a>';
     }
     rail += '<a data-act="page" data-page="settings" class="cog' + (page === 'settings' ? ' on' : '') + '">' + icon('cog') + '</a>';
-    $('rail').innerHTML = rail;
-    $('page').innerHTML = alertBanner() + downBanner() + pageHtml() + sheetHtml();
+    patch($('rail'), rail);
+    if (!patch($('page'), alertBanner() + downBanner() + pageHtml() + sheetHtml())) { return; }
     place($('page'));
     tick(); // fills in the clock, which has height in portrait: measure after it
     fitHome();
@@ -1874,7 +1941,7 @@
       set(e, 'speaker_playing', c.value, !c.value);
     } else if (act === 'tile' && e && cap(e, 'button')) {
       el.className += ' pressed';
-      setTimeout(render, 400);
+      setTimeout(recheck, 400);
       set(e, 'button', true);
     } else if (act === 'pick' && e) {
       anchor = e.id;
@@ -1929,6 +1996,7 @@
       set(e, 'add_favourite', el.getAttribute('data-fav'));
     } else if (act === 'fav' && e) {
       el.className += ' on';
+      setTimeout(recheck, 1500);
       set(e, 'play_favourite', el.getAttribute('data-fav'));
     }
   }
