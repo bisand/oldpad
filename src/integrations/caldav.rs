@@ -14,6 +14,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const REFRESH: Duration = Duration::from_secs(15 * 60);
+/// After one failed refresh; then back to `REFRESH`, so a wrong password is not tried every minute.
+const RETRY: Duration = Duration::from_secs(60);
 const MAX_CALENDARS: usize = 16;
 const BAD_LOGIN: &str = "the server refused the username or password";
 
@@ -249,22 +251,27 @@ fn start(c: &Map<String, Value>, sink: Sink) -> Result<Box<dyn Instance>, String
     let stopped = Arc::new(AtomicBool::new(false));
     let (ents, stop) = (entities.clone(), stopped.clone());
     std::thread::spawn(move || {
-        let mut last = Instant::now();
+        let (mut last, mut misses) = (Instant::now(), 0);
         while !stop.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_secs(1));
-            if last.elapsed() < REFRESH {
+            if last.elapsed() < if misses == 1 { RETRY } else { REFRESH } {
                 continue;
             }
             last = Instant::now();
-            // A failed refresh keeps showing what we have.
+            // A failed refresh keeps showing what we have. Servers such as Domeneshop's now and
+            // then refuse a good password once, so only a second miss in a row counts.
             let fresh = match dav.load(&path, days) {
                 Ok(list) => list,
                 Err(e) => {
-                    eprintln!("caldav: {e}");
-                    sink(Event::Healthy(false));
+                    misses += 1;
+                    if misses > 1 {
+                        eprintln!("caldav: {e}");
+                        sink(Event::Healthy(false));
+                    }
                     continue;
                 }
             };
+            misses = 0;
             sink(Event::Healthy(true));
             let mut all = ents.lock().unwrap();
             let same_shape = all.len() == fresh.len() && all.iter().zip(&fresh).all(|(a, b)| a.id == b.id && a.name == b.name);

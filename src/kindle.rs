@@ -118,7 +118,7 @@ table{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed}
 .mu form{float:right;width:84px;margin-left:8px}.mu button{height:86px;padding:0;text-align:center}.mu button .ic{float:none;display:block;margin:0 auto}.mu a{display:block;color:#000;text-decoration:none}.mu b{font-size:24px}\
 .hero .box small{font-size:18px;line-height:22px}.hero .box b{font-size:60px;line-height:70px}.hero .box span{font-size:17px;line-height:20px}\
 button{display:block;width:100%;height:104px;padding:6px 10px;border:2px solid #000;-webkit-border-radius:10px;border-radius:10px;-webkit-appearance:none;background:#fff;color:#000;font-family:sans-serif;text-align:left;overflow:hidden}\
-button.on{background:#000;color:#fff}button .ic{float:left}button span{float:right;font-size:15px;line-height:36px;white-space:nowrap}\
+button.on{background:#000;color:#fff}button.pressed{background:#aaa}button.on.pressed{background:#555}button .ic{float:left}button span{float:right;font-size:15px;line-height:36px;white-space:nowrap}\
 button b{display:block;clear:both;max-height:44px;overflow:hidden;font-size:18px;line-height:22px;word-wrap:break-word}\
 .big button{height:120px}.big button span{font-size:20px}.big button b{max-height:60px;font-size:26px;line-height:30px}\
 .menu{position:absolute;left:0;right:0;bottom:28px;display:table;table-layout:fixed;width:100%;border-top:2px solid #000;border-spacing:4px;background:#fff}.menu div{display:table-row}\
