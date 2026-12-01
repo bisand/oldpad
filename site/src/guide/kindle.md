@@ -20,7 +20,7 @@ A Kindle becomes an e-ink remote for lights, heating, scenes and music. You don'
 
 - The Kindle still goes to sleep by itself, so this is a remote you wake, not an always-on display.
 - The browser keeps its toolbar. oldpad fits its page below it.
-- The page refreshes every five minutes while the Kindle is awake.
+- While the Kindle is awake, lights, sockets and music show changes within a second or two, and the rest within a minute.
 - It works without JavaScript. With JavaScript on, presses are quicker and spare the panel a full redraw.
 
 ## What it shows
