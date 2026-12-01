@@ -58,6 +58,52 @@
     }
   }
 
+  // The pressed button stays grey until its state changes, so a slow device does not look like a missed tap.
+  var pressed = null;
+
+  function formKey(form) {
+    var i, f, key = form.getAttribute('action');
+    for (i = 0; i < form.elements.length; i++) {
+      f = form.elements[i];
+      if (f.name && f.name !== 'token') { key += '&' + f.name + '=' + f.value; }
+    }
+    return key;
+  }
+
+  function pressedButton() {
+    var forms = document.getElementsByTagName('form'), i;
+    for (i = 0; pressed && i < forms.length; i++) {
+      if (formKey(forms[i]) === pressed.key) { return forms[i].getElementsByTagName('button')[0] || null; }
+    }
+    return null;
+  }
+
+  function isOn(button) { return (' ' + button.className + ' ').indexOf(' on ') >= 0; }
+
+  function unmark(button) {
+    if (button) { button.className = (' ' + button.className + ' ').replace(' pressed ', ' ').replace(/^ +| +$/g, ''); }
+  }
+
+  // After every redraw: grey again while waiting, or let it go once the state moved or time ran out.
+  function mark() {
+    var button = pressedButton();
+    if (!pressed) { return; }
+    if (!button || isOn(button) !== pressed.on || new Date().getTime() > pressed.until) {
+      unmark(button);
+      pressed = null;
+    } else if ((' ' + button.className + ' ').indexOf(' pressed ') < 0) {
+      button.className += (button.className ? ' ' : '') + 'pressed';
+    }
+  }
+
+  function press(form) {
+    var button = form.getElementsByTagName('button')[0];
+    if (!button) { return; }
+    pressed = { key: formKey(form), on: isOn(button), until: new Date().getTime() + 4000 };
+    mark();
+    setTimeout(mark, 4100);
+  }
+
   function show(html) {
     var body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html), doc = document.implementation.createHTMLDocument('');
     if (!body) { return false; }
@@ -65,6 +111,7 @@
     // Signed out: the answer is the pairing page.
     if (!doc.body.querySelector('.head')) { return false; }
     sync(document.body, doc.body);
+    mark();
     // A warning has said its piece once the page is current again.
     if (document.body.querySelector('.notice')) { later(5000); }
     return true;
@@ -115,6 +162,7 @@
     if (busy) { return; }
     busy = true;
     presses++;
+    press(form);
     for (i = 0; i < form.elements.length; i++) {
       f = form.elements[i];
       if (f.name) { fields.push(encodeURIComponent(f.name) + '=' + encodeURIComponent(f.value)); }
@@ -131,6 +179,8 @@
       // With no answer, or the proxy's while oldpad restarts, stay on this page and try again:
       // a reload would leave the browser on its error page, with no script to come back.
       if (shown) { return; }
+      unmark(pressedButton());
+      pressed = null;
       if (xhr.status === 0 || xhr.status >= 500) { later(5000); } else { window.location.reload(); }
     };
     xhr.send(fields.join('&'));
