@@ -397,7 +397,25 @@ fn session(api: &Api, homey_id: &str, entities: &Mutex<Vec<Entity>>, sink: &Sink
     sink(Event::Healthy(true));
 
     let mut last_ping = Instant::now();
+    // Just after Homey starts, devices whose app is still loading come without their capabilities,
+    // and nothing announces them later, so look again a few times.
+    let connected = Instant::now();
+    let mut rechecks = [60, 300, 900].into_iter().peekable();
     while !stopped.load(Ordering::Relaxed) {
+        if rechecks.next_if(|s| connected.elapsed() >= Duration::from_secs(*s)).is_some()
+            && let Ok(fresh) = load(api) {
+                let mut list = entities.lock().unwrap();
+                if shape(&list) != shape(&fresh) {
+                    let same_devices = list.iter().map(|e| &e.id).eq(fresh.iter().map(|e| &e.id));
+                    *list = fresh;
+                    drop(list);
+                    eprintln!("homey: devices were still starting; reloaded them");
+                    sink(Event::Reloaded);
+                    if !same_devices {
+                        return Err("device list changed".into());
+                    }
+                }
+            }
         if last_ping.elapsed() >= ping_every {
             ws.send("2")?;
             last_ping = Instant::now();
@@ -463,6 +481,11 @@ fn session(api: &Api, homey_id: &str, entities: &Mutex<Vec<Entity>>, sink: &Sink
     Ok(())
 }
 
+/// Each entity's capabilities and whether they can be set, which is what a late device changes.
+fn shape(list: &[Entity]) -> Vec<(&str, Vec<(&str, bool)>)> {
+    list.iter().map(|e| (e.id.as_str(), e.capabilities.iter().map(|(k, c)| (k.as_str(), c.settable)).collect())).collect()
+}
+
 fn realtime_loop(api: &Api, homey_id: &str, entities: &Mutex<Vec<Entity>>, sink: &Sink, stopped: &AtomicBool) {
     let mut backoff = Duration::from_secs(2);
     let mut first = true;
@@ -497,6 +520,16 @@ fn realtime_loop(api: &Api, homey_id: &str, entities: &Mutex<Vec<Entity>>, sink:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_whose_app_started_late_changes_its_shape() {
+        let zones = HashMap::new();
+        let starting = map_device(&json!({ "id": "a", "name": "Lamp", "class": "light", "capabilitiesObj": {} }), &zones).unwrap();
+        let ready = |on| map_device(&json!({ "id": "a", "name": "Lamp", "class": "light", "capabilitiesObj": { "onoff": { "value": on, "setable": true } } }), &zones).unwrap();
+        assert_ne!(shape(&[starting]), shape(&[ready(false)]));
+        // A value that moved is not a reason to reload.
+        assert_eq!(shape(&[ready(false)]), shape(&[ready(true)]));
+    }
 
     #[test]
     fn parses_socket_io_packets() {
