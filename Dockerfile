@@ -1,6 +1,7 @@
 # Static musl binary on an empty base image: no shell, no package manager,
 # nothing to patch but oldpad itself.
-FROM rust:1.98-alpine AS build
+# The latest stable Rust; CI tests with the same.
+FROM rust:alpine AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src src

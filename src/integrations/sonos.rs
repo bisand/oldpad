@@ -592,7 +592,7 @@ fn start(config: &Map<String, Value>, sink: Sink) -> Result<Box<dyn Instance>, S
             // Re-read the topology every 5 minutes, and at once when a room stops
             // answering: that is how a speaker's new address is learned.
             // After a regrouping, re-read it for a few polls: Sonos takes a moment to settle.
-            let settling = rg.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)).is_ok();
+            let settling = rg.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)).is_ok();
             let full = lost || settling || last_full.elapsed() > Duration::from_secs(300);
             match refresh(&seeds, &st, &sk, full) {
                 Ok(all) => {

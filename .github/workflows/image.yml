@@ -21,7 +21,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Test
-        run: cargo test --locked
+        run: |
+          rustup update --no-self-update stable # the runner's own copy may lag behind
+          cargo +stable test --locked
       - name: Test the release tags
         run: sh .github/release-tags-test.sh
   # Refuses a release whose tag is not a version, before anything is built.
@@ -80,7 +82,7 @@ jobs:
           image=ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')
           sha=${GITHUB_SHA::7}
           label=${VERSION:-sha-$sha}
-          docker build \
+          docker build --pull \
             --label org.opencontainers.image.source="https://github.com/$REPOSITORY" \
             --label org.opencontainers.image.licenses=MIT \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
