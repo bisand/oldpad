@@ -1721,7 +1721,8 @@
 
   // Makes `old`'s children match `nu`'s by changing only what differs, so unchanged parts
   // (photos, scroll positions, a focused field) stay as they are and old hardware
-  // re-lays out only what moved. Inline styles are left alone: the page sets them itself (place, fitHome).
+  // re-lays out only what moved. Inline styles go: a reused element must not keep another page's height,
+  // and render() sets them again right after (place, fitHome, fitCal).
   function morph(old, nu) {
     var a = old.firstChild, b = nu.firstChild, na, nb;
     while (b) {
@@ -1754,7 +1755,7 @@
     }
     for (i = a.attributes.length - 1; i >= 0; i--) {
       n = a.attributes[i].name;
-      if (n !== 'style' && !b.hasAttribute(n)) { a.removeAttribute(n); }
+      if (!b.hasAttribute(n)) { a.removeAttribute(n); }
     }
     if (a.nodeName === 'INPUT' && a !== document.activeElement && a.value !== b.value) { a.value = b.value; }
   }
