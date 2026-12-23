@@ -126,6 +126,11 @@ pub trait Instance: Send + Sync {
     fn history(&self, _entity: &str) -> Result<Value, String> {
         Err("no history here".into())
     }
+    /// Devices the system reports as offline while it answers itself: each one's name and the
+    /// entities left without readings. Send `Reloaded` when this changes.
+    fn offline(&self) -> Vec<(String, Vec<String>)> {
+        vec![]
+    }
     /// Accounts the admin can connect, e.g. music services: `[{id, name, connected}]`.
     fn accounts(&self) -> Vec<Value> {
         vec![]
@@ -350,6 +355,11 @@ impl Registry {
         self.running.lock().unwrap().get_mut(id).unwrap().down = secs.map(|s| crate::util::now() - s);
     }
 
+    #[cfg(test)]
+    pub fn swap_instance(&self, id: &str, inst: Arc<dyn Instance>) -> Arc<dyn Instance> {
+        self.running.lock().unwrap().get_mut(id).unwrap().instance.replace(inst).unwrap()
+    }
+
     pub fn stop(&self, id: &str) {
         if let Some(r) = self.running.lock().unwrap().remove(id)
             && let Some(inst) = r.instance {
@@ -433,6 +443,14 @@ impl Registry {
             return Err("no history for this".into());
         }
         inst.history(eid)
+    }
+
+    /// (integration id, device name, full entity ids) of every device reported offline.
+    pub fn offline(&self) -> Vec<(String, String, Vec<String>)> {
+        let running: Vec<_> = self.running.lock().unwrap().iter().filter_map(|(id, r)| Some((id.clone(), r.instance.clone()?))).collect();
+        running.into_iter().flat_map(|(id, inst)| {
+            inst.offline().into_iter().map(move |(name, ids)| (id.clone(), name, ids.iter().map(|e| format!("{id}:{e}")).collect()))
+        }).collect()
     }
 
     pub fn accounts(&self, id: &str) -> Vec<Value> {

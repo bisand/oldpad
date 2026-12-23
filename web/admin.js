@@ -189,8 +189,9 @@ document.addEventListener('click', (e) => {
   for (const m of document.querySelectorAll('details.menu[open]')) if (!m.contains(e.target) || e.target.closest('.menu-list button')) m.open = false;
 });
 
-function statusOf(status, down) {
+function statusOf(status, down, offline) {
   if (status === 'running' && down) return { kind: 'bad', text: 'Not responding', detail: 'Screens keep showing its last values and say so.' };
+  if (status === 'running' && offline.length) return { kind: 'bad', text: 'Device offline', detail: `${offline.join(', ')} is not reporting. Check its power and network.` };
   if (status === 'running') return { kind: 'ok', text: 'Connected' };
   if (status === 'starting') return { kind: 'wait', text: 'Starting' };
   if (status.startsWith('error')) return { kind: 'bad', text: 'Needs attention', detail: status.replace(/^error:\s*/, '') };
@@ -420,7 +421,7 @@ async function screensView() {
 }
 
 function integrationCard(i, entities) {
-  const st = statusOf(i.status, i.down);
+  const st = statusOf(i.status, i.down, i.offline);
   const count = entities.filter((e) => e.id.startsWith(`${i.id}:`)).length;
   const hasFavs = entities.some((e) => e.id.startsWith(`${i.id}:`) && e.capabilities?.arrange_favourites);
   return h('article', { class: 'card' },
@@ -450,7 +451,7 @@ function integrationCard(i, entities) {
 
 async function integrationsView() {
   const [integrations, entities] = await Promise.all([api('GET', '/integrations'), api('GET', '/entities')]);
-  const trouble = integrations.filter((i) => i.down || i.status.startsWith('error')).length;
+  const trouble = integrations.filter((i) => i.down || i.offline.length || i.status.startsWith('error')).length;
   render(
     pageHead('Integrations', integrations.length ? (trouble ? `${trouble} need${trouble === 1 ? 's' : ''} attention` : `${integrations.length} connected services`) : null,
       linkButton('Add integration', '#/integration/new', 'primary')),
@@ -1010,7 +1011,7 @@ async function integrationInfoView(id) {
   const [integrations, entities, devices] = await Promise.all([api('GET', '/integrations'), api('GET', '/entities'), api('GET', '/devices')]);
   const i = integrations.find((x) => x.id === id);
   if (!i) return render(back('#/integrations', 'Integrations'), errorBox(new Error('No such integration.')));
-  const st = statusOf(i.status, i.down);
+  const st = statusOf(i.status, i.down, i.offline);
   const mine = entities.filter((e) => e.id.startsWith(`${id}:`));
   const usedOn = (eid) => devices.filter((d) => d.tiles.includes(eid) || d.more.includes(eid) || Object.values(d.panels).includes(eid) || (d.pages || []).some((p) => p.items.includes(eid))).map((d) => d.name);
   const filter = h('input', { type: 'search', placeholder: `Filter ${mine.length} devices`, 'aria-label': 'Filter devices' });

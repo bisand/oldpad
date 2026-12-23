@@ -332,6 +332,23 @@ fn phone_and_tablet_end_to_end() {
     app.registry.force_down(&iid, Some(30));
     assert_eq!(admin_says(&mut phone, &iid), Some(false), "a short dropout is not reported");
     app.registry.force_down(&iid, None);
+
+    // --- the system answers, but one of its devices is offline: only what this screen shows is named
+    struct Lost(Vec<(String, Vec<String>)>);
+    impl crate::integrations::Instance for Lost {
+        fn entities(&self) -> Vec<crate::integrations::Entity> { vec![] }
+        fn set(&self, _: &str, _: &str, _: &Value) -> Result<(), String> { Ok(()) }
+        fn offline(&self) -> Vec<(String, Vec<String>)> { self.0.clone() }
+        fn stop(&self) {}
+    }
+    let shown = outdoor.split_once(':').unwrap().1.to_string();
+    let lost = Lost(vec![("Station".into(), vec!["base".into(), shown]), ("Hidden".into(), vec!["elsewhere".into()])]);
+    let real = app.registry.swap_instance(&iid, std::sync::Arc::new(lost));
+    assert_eq!(tablet.call("GET", "/api/tablet", None).1["down"], json!([{ "name": "Station (Demo)", "secs": 120 }]));
+    let (_, list) = phone.call("GET", "/api/admin/integrations", None);
+    let offline = |id: &str| list.as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["offline"].clone();
+    assert_eq!((offline(&iid), offline(&other)), (json!(["Station", "Hidden"]), json!([])));
+    app.registry.swap_instance(&iid, real);
     assert_eq!(phone.call("DELETE", &format!("/api/admin/integrations/{other}"), None).0, 200);
 
     // --- history: only for what this screen shows, and only where it exists

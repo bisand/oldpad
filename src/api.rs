@@ -140,9 +140,13 @@ fn tablet(app: &Arc<App>, req: &Request, m: &str, s: &[&str]) -> Result<Response
                     let shown: std::collections::HashSet<String> = device.allowed().iter().filter_map(|i| Some(i.split_once(':')?.0.to_string())).collect();
                     let down: Vec<Value> = {
                         let store = app.store.lock().unwrap();
-                        app.registry.down().into_iter().filter(|(id, _)| shown.contains(id))
-                            .filter_map(|(id, secs)| Some(json!({ "name": store.data.integrations.iter().find(|i| i.id == id)?.name, "secs": secs })))
-                            .collect()
+                        let name = |id: &str| store.data.integrations.iter().find(|i| i.id == id).map(|i| i.name.clone());
+                        let silent = app.registry.down().into_iter().filter(|(id, _)| shown.contains(id))
+                            .filter_map(|(id, secs)| Some(json!({ "name": name(&id)?, "secs": secs })));
+                        // The system has already waited before calling a device offline, so it is told at once.
+                        let offline = app.registry.offline().into_iter().filter(|(_, _, ids)| ids.iter().any(|e| device.allowed().contains(e)))
+                            .filter_map(|(id, device, _)| Some(json!({ "name": format!("{device} ({})", name(&id)?), "secs": crate::integrations::DOWN_AFTER })));
+                        silent.chain(offline).collect()
                     };
                     Ok(Response::ok(json!({
                         "device": { "id": device.id, "name": device.name, "favRows": device.fav_rows.unwrap_or(1), "imageToken": App::image_token(&device) },
@@ -643,7 +647,7 @@ fn admin(app: &Arc<App>, req: &Request, m: &str, s: &[&str]) -> Result<Response,
                 .iter()
                 .filter_map(|i| {
                     let kind = app.registry.kind(&i.kind)?;
-                    Some(json!({ "id": i.id, "type": i.kind, "typeName": kind.name, "name": i.name, "config": redact(kind, &i.config), "down": app.registry.down().iter().any(|(id, secs)| *id == i.id && *secs >= crate::integrations::DOWN_AFTER), "status": app.registry.status(&i.id), "accounts": app.registry.accounts(&i.id) }))
+                    Some(json!({ "id": i.id, "type": i.kind, "typeName": kind.name, "name": i.name, "config": redact(kind, &i.config), "down": app.registry.down().iter().any(|(id, secs)| *id == i.id && *secs >= crate::integrations::DOWN_AFTER), "offline": app.registry.offline().into_iter().filter(|(id, ..)| *id == i.id).map(|(_, name, _)| name).collect::<Vec<_>>(), "status": app.registry.status(&i.id), "accounts": app.registry.accounts(&i.id) }))
                 })
                 .collect::<Vec<_>>())))
         }

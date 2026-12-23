@@ -71,7 +71,8 @@ forwards changes to the tablets that show them over **Server-Sent Events**
 stream connects it fetches the current state once, so nothing changed during a
 dropout is missed, and a banner appears if it stays disconnected for 15 seconds.
 An integration that stops answering for two minutes is named in a bar on the
-screens that show it, because its last values stay up.
+screens that show it, because its last values stay up. So is a Netatmo station
+that Netatmo itself has lost: its cloud still answers, only without readings.
 Readings for the graphs come from InfluxDB where that is the source. For other
 climate panels the server samples every 15 minutes and keeps a day in
 `history.json`, separate from the state and from backups. An integration that is

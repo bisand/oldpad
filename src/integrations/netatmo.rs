@@ -179,6 +179,7 @@ struct Api {
     access: Mutex<String>,
     targets: Mutex<HashMap<String, Target>>,
     camera_checked: Mutex<Option<Instant>>,
+    offline: Mutex<Vec<(String, Vec<String>)>>,
     sink: Sink,
 }
 
@@ -238,7 +239,13 @@ impl Api {
     fn entities(&self) -> Result<Vec<Entity>, String> {
         let mut out = Vec::new();
         if self.features.weather {
-            out.extend(map(&self.call("GET", "/api/getstationsdata", None, None)?));
+            let data = self.call("GET", "/api/getstationsdata", None, None)?;
+            out.extend(map(&data));
+            let offline = offline_stations(&data);
+            let changed = std::mem::replace(&mut *self.offline.lock().unwrap(), offline.clone()) != offline;
+            if changed {
+                (self.sink)(Event::Reloaded);
+            }
         }
         if self.features.homes() {
             let homes = self.call("GET", "/api/homesdata", None, None)?;
@@ -360,14 +367,28 @@ fn module(m: &Value, zone: &str) -> Option<Entity> {
 }
 
 /// The account's own and shared stations; favourites are other people's public ones.
+fn stations(data: &Value) -> impl Iterator<Item = &Value> {
+    data["body"]["devices"].as_array().into_iter().flatten().filter(|d| d["favorite"] != true)
+}
+
+/// A station and its modules.
+fn station(d: &Value) -> Vec<Entity> {
+    let zone = d["home_name"].as_str().or(d["station_name"].as_str()).unwrap_or("");
+    module(d, zone).into_iter().chain(d["modules"].as_array().into_iter().flatten().filter_map(|m| module(m, zone))).collect()
+}
+
 fn map(data: &Value) -> Vec<Entity> {
-    let mut out = Vec::new();
-    for d in data["body"]["devices"].as_array().into_iter().flatten().filter(|d| d["favorite"] != true) {
-        let zone = d["home_name"].as_str().or(d["station_name"].as_str()).unwrap_or("");
-        out.extend(module(d, zone));
-        out.extend(d["modules"].as_array().into_iter().flatten().filter_map(|m| module(m, zone)));
-    }
-    out
+    stations(data).flat_map(station).collect()
+}
+
+/// Netatmo answers normally for a station it has lost, only without readings. The modules
+/// report through the station, so they are lost with it.
+fn offline_stations(data: &Value) -> Vec<(String, Vec<String>)> {
+    stations(data)
+        .filter(|d| d["reachable"] == false || !d["dashboard_data"].is_object())
+        .map(station)
+        .filter_map(|list| Some((list.first()?.name.clone(), list.iter().map(|e| e.id.clone()).collect())))
+        .collect()
 }
 
 /// Makes no call: a refresh here would burn the token the running instance or the
@@ -394,6 +415,7 @@ fn start(config: &Map<String, Value>, sink: Sink) -> Result<Box<dyn Instance>, S
         access: Mutex::new(String::new()),
         targets: Mutex::new(HashMap::new()),
         camera_checked: Mutex::new(None),
+        offline: Mutex::new(Vec::new()),
         sink: sink.clone(),
     });
     api.refresh()?;
@@ -504,6 +526,9 @@ impl Instance for Netatmo {
         }
         Err("the camera is not available right now".into())
     }
+    fn offline(&self) -> Vec<(String, Vec<String>)> {
+        self.api.offline.lock().unwrap().clone()
+    }
     fn stop(&self) {
         self.stopped.store(true, Ordering::Relaxed);
     }
@@ -533,6 +558,17 @@ mod tests {
         assert_eq!(list[2].capabilities["measure_wind_strength"].units.as_deref(), Some("km/h"));
         assert!(list[3].capabilities["measure_rain"].value.is_null(), "an unreachable module keeps its tile");
         assert!(list.iter().flat_map(|e| e.capabilities.values()).all(|c| !c.settable));
+    }
+
+    #[test]
+    fn a_station_without_readings_is_offline_with_its_modules() {
+        let modules = json!([{"_id": "02:02", "type": "NAModule1", "module_name": "Ute", "reachable": false}]);
+        let data = |d: Value| json!({"body": {"devices": [d, {"_id": "70:09", "type": "NAMain", "favorite": true}]}});
+        let lost = vec![("Stue".to_string(), vec!["70-01".to_string(), "02-02".to_string()])];
+        assert_eq!(offline_stations(&data(json!({"_id": "70:01", "type": "NAMain", "module_name": "Stue", "modules": modules}))), lost);
+        assert_eq!(offline_stations(&data(json!({"_id": "70:01", "type": "NAMain", "module_name": "Stue", "reachable": false, "dashboard_data": {"Temperature": 21}, "modules": modules}))), lost);
+        // One flat battery is not the station: its own tile goes empty.
+        assert!(offline_stations(&data(json!({"_id": "70:01", "type": "NAMain", "module_name": "Stue", "dashboard_data": {"Temperature": 21}, "modules": modules}))).is_empty());
     }
 
     fn weather() -> Features {
@@ -662,7 +698,7 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let log = events.clone();
         let sink: Sink = Arc::new(move |e| log.lock().unwrap().push(e));
-        let api = Arc::new(Api { base, client_id: "c".into(), client_secret: "s".into(), pasted: pasted.into(), stored: "r1".into(), features, access: Mutex::new(String::new()), targets: Mutex::new(HashMap::new()), camera_checked: Mutex::new(None), sink: sink.clone() });
+        let api = Arc::new(Api { base, client_id: "c".into(), client_secret: "s".into(), pasted: pasted.into(), stored: "r1".into(), features, access: Mutex::new(String::new()), targets: Mutex::new(HashMap::new()), camera_checked: Mutex::new(None), offline: Mutex::new(Vec::new()), sink: sink.clone() });
         api.refresh().unwrap();
         let entities = Arc::new(Mutex::new(api.entities().unwrap()));
         (Netatmo { api, entities, stopped: Arc::new(AtomicBool::new(false)), sink }, events)
